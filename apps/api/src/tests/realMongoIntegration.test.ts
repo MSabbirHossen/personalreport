@@ -467,4 +467,30 @@ describe('Real MongoDB Integration Verification (Stage 3)', () => {
     assert.equal(invAEvent.metadata?.token, '[REDACTED]', 'Sensitive token must be redacted in audit metadata');
     assert.equal(invAEvent.metadata?.email, 'student_a@test.com');
   });
+
+  test('Real MongoDB: shared rate-limit counter increments atomically and assignments stay unique', async (t) => {
+    if (!db) {
+      t.skip('MongoDB is not available');
+      return;
+    }
+    const counters = db.collection<{ _id: string; count: number }>('rateLimits');
+    await counters.deleteOne({ _id: 'integration' });
+    const hits = await Promise.all(
+      Array.from({ length: 10 }, () =>
+        counters.findOneAndUpdate({ _id: 'integration' }, { $inc: { count: 1 } }, { upsert: true, returnDocument: 'after' })
+      )
+    );
+    assert.deepEqual(hits.map((h) => h!.count).sort((a, b) => a - b), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+
+    const pair = { orgId: 'org_unique', studentId: 's', supervisorId: 'v' };
+    const assignments = db.collection('supervisorAssignments');
+    await assignments.deleteMany({ orgId: 'org_unique' });
+    await assignments.createIndex(
+      { orgId: 1, studentId: 1, supervisorId: 1 },
+      { unique: true, partialFilterExpression: { status: 'active' } }
+    );
+    await assignments.insertOne({ ...pair, status: 'ended' });
+    await assignments.insertOne({ ...pair, status: 'active' });
+    await assert.rejects(assignments.insertOne({ ...pair, status: 'active' }), { code: 11000 });
+  });
 });

@@ -1,6 +1,8 @@
 import { Router, Response } from 'express';
 import { AuthenticatedRequest, requirePermission } from '../middleware/auth.js';
 import { getDb } from '../db/mongo.js';
+import { sendRouteError } from '../lib/http.js';
+import { DEFAULT_TIMEZONE, todayKey } from '../lib/dates.js';
 import { SaveDailyReportInputSchema, PERMISSIONS } from '@reportbd/shared';
 
 export const dailyReportsRouter = Router();
@@ -45,7 +47,7 @@ dailyReportsRouter.get('/', requirePermission(PERMISSIONS.DAILY_REPORT_READ_OWN)
 
     res.json({ month, reports: reportsByDate });
   } catch (err: any) {
-    res.status(500).json({ code: 'FETCH_FAILED', message: err.message });
+    sendRouteError(res, err, 'FETCH_FAILED');
   }
 });
 
@@ -88,7 +90,7 @@ dailyReportsRouter.get('/:date', requirePermission(PERMISSIONS.DAILY_REPORT_READ
       updatedAt: report.updatedAt || report.lastSavedAt,
     });
   } catch (err: any) {
-    res.status(500).json({ code: 'FETCH_FAILED', message: err.message });
+    sendRouteError(res, err, 'FETCH_FAILED');
   }
 });
 
@@ -124,14 +126,13 @@ dailyReportsRouter.put('/:date', requirePermission(PERMISSIONS.DAILY_REPORT_WRIT
     // Date-restriction check for 'routine_report_confirmed' (রিপোর্ট সংরক্ষণ)
     // Editable only when selected date matches current date in reporting timezone (Asia/Dhaka)
     const orgDoc = user.orgId ? await db.collection('organizations').findOne({ id: user.orgId }) : null;
-    const reportingTimezone = (orgDoc as any)?.timezone || (orgDoc as any)?.settings?.timezone || 'Asia/Dhaka';
-    const formatter = new Intl.DateTimeFormat('en-CA', {
-      timeZone: reportingTimezone,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    });
-    const todayDateKey = formatter.format(new Date());
+    const reportingTimezone = (orgDoc as any)?.timezone || (orgDoc as any)?.settings?.timezone || DEFAULT_TIMEZONE;
+    const todayDateKey = todayKey(reportingTimezone);
+
+    if (date > todayDateKey) {
+      res.status(400).json({ code: 'FUTURE_DATE', message: 'A report cannot be saved for a future date.' });
+      return;
+    }
 
     const newConfirmed = body.values['routine_report_confirmed'];
     const existingConfirmed = existing?.values?.['routine_report_confirmed'];
@@ -262,15 +263,7 @@ dailyReportsRouter.put('/:date', requirePermission(PERMISSIONS.DAILY_REPORT_WRIT
       },
     });
   } catch (err: any) {
-    if (err.name === 'ZodError' || err.issues) {
-      res.status(400).json({
-        code: 'VALIDATION_ERROR',
-        message: err.errors?.[0]?.message || err.message || 'Validation error',
-        errors: err.errors || err.issues,
-      });
-      return;
-    }
-    res.status(400).json({ code: 'SAVE_FAILED', message: err.message });
+    sendRouteError(res, err, 'SAVE_FAILED');
   }
 });
 
@@ -293,6 +286,6 @@ dailyReportsRouter.get('/:date/revisions', requirePermission(PERMISSIONS.DAILY_R
 
     res.json({ revisions });
   } catch (err: any) {
-    res.status(500).json({ code: 'FETCH_FAILED', message: err.message });
+    sendRouteError(res, err, 'FETCH_FAILED');
   }
 });

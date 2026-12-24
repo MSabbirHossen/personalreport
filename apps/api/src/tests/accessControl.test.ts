@@ -1,0 +1,200 @@
+import { test, describe, before, after, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { Server } from 'node:http';
+import { app } from '../app.js';
+import { setCustomTokenVerifier } from '../middleware/auth.js';
+import { createRateLimiter, clearRateLimits } from '../middleware/rateLimiter.js';
+import { setTestDb } from '../db/mongo.js';
+import { FakeDb } from './helpers/fakeDb.js';
+
+const ORG = 'org_default';
+
+describe('Access control regressions', () => {
+  let server: Server;
+  let base: string;
+  let db: FakeDb;
+
+  // The bearer token is the email; a "?" suffix marks the address as unverified
+  const call = async (path: string, token: string, init: RequestInit = {}) => {
+    const res = await fetch(`${base}/api/v1${path}`, {
+      ...init,
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    });
+    return { status: res.status, body: (await res.json()) as any };
+  };
+  const send = (method: string, body?: unknown): RequestInit => ({ method, body: body ? JSON.stringify(body) : undefined });
+
+  const addMember = async (email: string, roles: string[], status = 'active') => {
+    const { insertedId } = await db.collection('users').insertOne({ firebaseUid: email, email, name: email.split('@')[0], status: 'active' });
+    const userId = insertedId.toString();
+    await db.collection('memberships').insertOne({ orgId: ORG, userId, roles, status });
+    return userId;
+  };
+  const addInvitation = async (email: string, role: string) => {
+    const token = 'k'.repeat(48);
+    await db.collection('invitations').insertOne({ token, email, role, orgId: ORG, status: 'pending', expiresAt: '2099-01-01T00:00:00Z' });
+    return token;
+  };
+
+  before(async () => {
+    await new Promise<void>((resolve) => {
+      server = app.listen(0, '127.0.0.1', () => resolve());
+    });
+    base = `http://127.0.0.1:${(server.address() as any).port}`;
+  });
+  after(() => {
+    server.close();
+    setTestDb(null);
+    setCustomTokenVerifier(null);
+  });
+  beforeEach(() => {
+    db = new FakeDb();
+    setTestDb(db as any);
+    setCustomTokenVerifier(async (token) => {
+      const email = token.replace(/\?$/, '');
+      return { uid: email, email, name: email.split('@')[0], emailVerified: !token.endsWith('?') };
+    });
+  });
+
+  test('no email address grants a role by itself', async () => {
+    for (const email of ['admin@attacker.example', 'admin@reportbd.org', 'mshossen724@gmail.com']) {
+      const me = await call('/me', email);
+      assert.equal(me.status, 200);
+      assert.deepEqual(me.body.user.roles, [], `${email} must start with no roles`);
+      assert.equal((await call('/organization/users', email)).status, 403);
+    }
+  });
+
+  test('an invitation is refused for a different email, and stays usable', async () => {
+    const token = await addInvitation('invited@x.example', 'org_admin');
+    const stranger = await call(`/invitations/${token}/accept`, 'stranger@y.example', send('POST'));
+    assert.equal(stranger.status, 403);
+    assert.equal(stranger.body.code, 'INVITATION_EMAIL_MISMATCH');
+    assert.equal((await call(`/invitations/${token}/accept`, 'Invited@X.example', send('POST'))).status, 200);
+  });
+
+  test('an invitation is refused until the email is verified', async () => {
+    const token = await addInvitation('invited@x.example', 'student');
+    const res = await call(`/invitations/${token}/accept`, 'invited@x.example?', send('POST'));
+    assert.equal(res.status, 403);
+    assert.equal(res.body.code, 'EMAIL_NOT_VERIFIED');
+  });
+
+  test('accepting an invitation adds a role, works once, and cannot lift a suspension', async () => {
+    await addMember('sup@x.example', ['supervisor']);
+    const token = await addInvitation('sup@x.example', 'student');
+    const results = await Promise.all([1, 2].map(() => call(`/invitations/${token}/accept`, 'sup@x.example', send('POST'))));
+    assert.deepEqual(results.map((r) => r.status).sort(), [200, 410]);
+    assert.deepEqual((await call('/me', 'sup@x.example')).body.user.roles.sort(), ['student', 'supervisor']);
+
+    await db.collection('invitations').deleteMany({});
+    await addMember('out@x.example', ['student'], 'suspended');
+    const second = await addInvitation('out@x.example', 'student');
+    assert.equal((await call(`/invitations/${second}/accept`, 'out@x.example', send('POST'))).body.code, 'MEMBERSHIP_SUSPENDED');
+  });
+
+  test('query-string operators cannot widen a supervisor\'s access', async () => {
+    const supervisorId = await addMember('sup@x.example', ['supervisor']);
+    await db.collection('supervisorAssignments').insertOne({ orgId: ORG, supervisorId, studentId: 'mine', status: 'active' });
+    await db.collection('advice').insertOne({ orgId: ORG, studentId: 'other', body: 'private' });
+    for (const query of ['studentId[$ne]=zz', 'studentId[$regex]=.*', 'studentId=other', 'studentId=mine&studentId=other']) {
+      const res = await call(`/advice?${query}`, 'sup@x.example');
+      assert.equal((res.body.advice || []).length, 0, `${query} leaked advice`);
+    }
+  });
+
+  test('each rate limiter keeps its own count', async () => {
+    clearRateLimits();
+    const run = async (limiter: any) => {
+      let status = 200;
+      const res: any = { setHeader() {}, status: (s: number) => ((status = s), { json() {} }) };
+      await limiter({ ip: '1.2.3.4' }, res, () => {});
+      return status;
+    };
+    const general = createRateLimiter({ name: 'a', windowMs: 60000, max: 100, skipInTest: false });
+    const strict = createRateLimiter({ name: 'b', windowMs: 60000, max: 2, skipInTest: false });
+    for (let i = 0; i < 20; i++) await run(general);
+    assert.equal(await run(strict), 200);
+    assert.equal(await run(strict), 200);
+    assert.equal(await run(strict), 429);
+    clearRateLimits();
+  });
+
+  test('database errors are not described to the caller', async () => {
+    await addMember('s@x.example', ['student']);
+    const original = db.collection('advice').find;
+    db.collection('advice').find = () => {
+      throw new Error('connect ECONNREFUSED cluster0-secret-host');
+    };
+    const res = await call('/advice', 's@x.example');
+    db.collection('advice').find = original;
+    assert.equal(res.status, 500);
+    assert.ok(!JSON.stringify(res.body).includes('secret-host'));
+  });
+
+  test('members: roles and suspension follow the rules', async () => {
+    const adminId = await addMember('boss@x.example', ['org_admin']);
+    const platformId = await addMember('root@x.example', ['platform_admin']);
+    const studentId = await addMember('s@x.example', ['student']);
+
+    const list = await call('/organization/users', 'boss@x.example');
+    assert.equal(list.body.users.length, 3);
+    assert.equal(list.body.users.find((u: any) => u.userId === studentId).name, 's');
+
+    assert.equal((await call(`/organization/users/${studentId}`, 'boss@x.example', send('PATCH', { roles: ['platform_admin'] }))).status, 400);
+    assert.equal((await call(`/organization/users/${platformId}`, 'boss@x.example', send('PATCH', { status: 'suspended' }))).status, 403);
+    assert.equal((await call(`/organization/users/${adminId}`, 'boss@x.example', send('PATCH', { status: 'suspended' }))).status, 400);
+    assert.equal((await call(`/organization/users/${adminId}`, 's@x.example', send('PATCH', { status: 'suspended' }))).status, 403);
+
+    assert.equal((await call(`/organization/users/${studentId}`, 'boss@x.example', send('PATCH', { status: 'suspended' }))).status, 200);
+    assert.equal((await call('/daily-reports/2026-10-01', 's@x.example')).status, 403);
+  });
+
+  test('assignments: validated, not duplicated, and can be ended', async () => {
+    await addMember('boss@x.example', ['org_admin']);
+    const studentId = await addMember('s@x.example', ['student']);
+    const supervisorId = await addMember('sup@x.example', ['supervisor']);
+    const assign = (body: unknown) => call('/organization/assignments', 'boss@x.example', send('POST', body));
+
+    assert.equal((await assign({ studentId: supervisorId, supervisorId: studentId })).status, 400);
+    const created = await assign({ studentId, supervisorId });
+    assert.equal(created.status, 200);
+    assert.equal((await assign({ studentId, supervisorId })).status, 409);
+    assert.equal((await call(`/supervisor/students/${studentId}/reports`, 'sup@x.example')).status, 200);
+
+    const ended = await call(`/organization/assignments/${created.body.assignment.id}`, 'boss@x.example', send('DELETE'));
+    assert.equal(ended.status, 200);
+    assert.equal((await call(`/supervisor/students/${studentId}/reports`, 'sup@x.example')).status, 403);
+  });
+
+  test('export contains only the caller\'s data; deletion removes it', async () => {
+    const mine = await addMember('s@x.example', ['student']);
+    const other = await addMember('o@x.example', ['student']);
+    for (const studentId of [mine, other]) await db.collection('dailyReports').insertOne({ orgId: ORG, studentId, dateKey: '2026-10-01', values: {} });
+
+    const exported = await call('/me/export', 's@x.example');
+    assert.deepEqual(exported.body.dailyReports.map((r: any) => r.studentId), [mine]);
+
+    assert.equal((await call('/me', 's@x.example', send('DELETE', {}))).status, 400);
+    assert.equal((await call('/me', 's@x.example', send('DELETE', { confirm: 'DELETE' }))).status, 200);
+    assert.equal(await db.collection('dailyReports').countDocuments({ studentId: mine }), 0);
+    assert.equal(await db.collection('dailyReports').countDocuments({ studentId: other }), 1);
+    assert.equal(await db.collection('users').countDocuments({ firebaseUid: 's@x.example' }), 0);
+  });
+
+  test('the only administrator cannot delete their account', async () => {
+    await addMember('boss@x.example', ['org_admin']);
+    const res = await call('/me', 'boss@x.example', send('DELETE', { confirm: 'DELETE' }));
+    assert.equal(res.body.code, 'LAST_ADMIN');
+  });
+
+  test('impossible, future and operator-shaped report input is refused', async () => {
+    await addMember('s@x.example', ['student']);
+    const save = (date: string, values: unknown) => call(`/daily-reports/${date}`, 's@x.example', send('PUT', { values }));
+    assert.equal((await save('2026-02-31', {})).status, 400);
+    assert.equal((await save('2099-01-01', {})).body.code, 'FUTURE_DATE');
+    assert.equal((await save('2026-10-01', { 'a.$set': 1 })).status, 400);
+    assert.equal((await save('2026-10-01', { quran_time: 10 })).status, 200);
+    assert.equal((await call('/monthly-outcomes/2026-13/submit', 's@x.example', send('POST'))).status, 400);
+  });
+});

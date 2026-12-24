@@ -1,11 +1,12 @@
 import { Router, Response } from 'express';
 import { AuthenticatedRequest, requirePermission } from '../middleware/auth.js';
 import { getDb } from '../db/mongo.js';
+import { sendRouteError } from '../lib/http.js';
 import {
   DEFAULT_METRIC_GROUPS,
   calculateMonthlyAggregates,
   SaveMonthlyOutcomeInputSchema,
-  SubmitMonthlyOutcomeInputSchema,
+  MonthKeySchema,
   PERMISSIONS,
 } from '@reportbd/shared';
 import { createInAppNotification } from '../services/notifications.js';
@@ -93,7 +94,7 @@ monthlyOutcomesRouter.get('/:month', requirePermission(PERMISSIONS.MONTHLY_OUTCO
       revision: outcome?.revision || 0,
     });
   } catch (err: any) {
-    res.status(500).json({ code: 'FETCH_FAILED', message: err.message });
+    sendRouteError(res, err, 'FETCH_FAILED');
   }
 });
 
@@ -196,14 +197,14 @@ monthlyOutcomesRouter.put('/:month', requirePermission(PERMISSIONS.MONTHLY_OUTCO
 
     res.json({ success: true, outcome: outcomeDoc });
   } catch (err: any) {
-    res.status(400).json({ code: 'SAVE_FAILED', message: err.message });
+    sendRouteError(res, err, 'SAVE_FAILED');
   }
 });
 
 // POST /api/v1/monthly-outcomes/:month/submit
 monthlyOutcomesRouter.post('/:month/submit', requirePermission(PERMISSIONS.MONTHLY_OUTCOME_SUBMIT_OWN), async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const month = req.params.month as string;
+    const month = MonthKeySchema.parse(req.params.month);
     const user = req.user!;
     const db = await getDb();
     const now = new Date().toISOString();
@@ -253,8 +254,14 @@ monthlyOutcomesRouter.post('/:month/submit', requirePermission(PERMISSIONS.MONTH
 
     const nextRevision = existing ? (existing.revision || 1) + 1 : 1;
 
-    await db.collection('monthlyOutcomes').updateOne(
-      { orgId: user.orgId!, studentId: user.userId, monthKey: month },
+    // Matching the revision we read stops a double submit from overwriting a review
+    const submitResult = await db.collection('monthlyOutcomes').updateOne(
+      {
+        orgId: user.orgId!,
+        studentId: user.userId,
+        monthKey: month,
+        ...(existing ? { revision: existing.revision } : {}),
+      },
       {
         $set: {
           derivedValues,
@@ -273,8 +280,12 @@ monthlyOutcomesRouter.post('/:month/submit', requirePermission(PERMISSIONS.MONTH
           createdAt: now,
         },
       },
-      { upsert: true }
+      { upsert: !existing }
     );
+    if (existing && submitResult.matchedCount === 0) {
+      res.status(409).json({ code: 'CONFLICT', message: 'This report changed while it was being submitted. Please reload.' });
+      return;
+    }
 
     // Notify active assigned supervisors
     try {
@@ -329,6 +340,6 @@ monthlyOutcomesRouter.post('/:month/submit', requirePermission(PERMISSIONS.MONTH
       snapshot,
     });
   } catch (err: any) {
-    res.status(400).json({ code: 'SUBMISSION_FAILED', message: err.message });
+    sendRouteError(res, err, 'SUBMISSION_FAILED');
   }
 });

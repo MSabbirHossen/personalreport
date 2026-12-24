@@ -2,7 +2,8 @@ import { Router, Response } from 'express';
 import { ObjectId } from 'mongodb';
 import { AuthenticatedRequest, requirePermission, requireAnyPermission } from '../middleware/auth.js';
 import { getDb } from '../db/mongo.js';
-import { ReplyAdviceInputSchema, PERMISSIONS, hasPermission } from '@reportbd/shared';
+import { sendRouteError } from '../lib/http.js';
+import { AdviceQuerySchema, ReplyAdviceInputSchema, PERMISSIONS, hasPermission } from '@reportbd/shared';
 import { createInAppNotification } from '../services/notifications.js';
 import { logAuditEvent } from '../services/audit.js';
 
@@ -13,8 +14,7 @@ adviceRouter.get('/', requireAnyPermission([PERMISSIONS.ADVICE_READ_OWN, PERMISS
   try {
     const user = req.user!;
     const db = await getDb();
-    const queryStudentId = req.query.studentId as string | undefined;
-    const queryMonthKey = req.query.monthKey as string | undefined;
+    const { studentId: queryStudentId, monthKey: queryMonthKey } = AdviceQuerySchema.parse(req.query);
 
     let targetStudentId = user.userId;
 
@@ -76,7 +76,7 @@ adviceRouter.get('/', requireAnyPermission([PERMISSIONS.ADVICE_READ_OWN, PERMISS
       })),
     });
   } catch (err: any) {
-    res.status(500).json({ code: 'FETCH_FAILED', message: err.message });
+    sendRouteError(res, err, 'FETCH_FAILED');
   }
 });
 
@@ -114,7 +114,7 @@ adviceRouter.post('/:id/acknowledge', requirePermission(PERMISSIONS.ADVICE_ACKNO
 
     res.json({ success: true, message: 'Advice acknowledged.' });
   } catch (err: any) {
-    res.status(400).json({ code: 'ACKNOWLEDGE_FAILED', message: err.message });
+    sendRouteError(res, err, 'ACKNOWLEDGE_FAILED');
   }
 });
 
@@ -147,7 +147,7 @@ adviceRouter.post('/:id/reply', requirePermission(PERMISSIONS.ADVICE_REPLY), asy
 
     // Verify user is an authorized participant (either the student or the assigned supervisor)
     const isStudent = advice.studentId === user.userId;
-    let isAuthorizedSupervisor = advice.authorId === user.userId || user.roles.includes('org_admin');
+    let isAuthorizedSupervisor = advice.authorId === user.userId || user.roles.includes('org_admin') || user.roles.includes('platform_admin');
 
     if (!isStudent && !isAuthorizedSupervisor) {
       const assignment = await db.collection('supervisorAssignments').findOne({
@@ -175,16 +175,12 @@ adviceRouter.post('/:id/reply', requirePermission(PERMISSIONS.ADVICE_REPLY), asy
       createdAt: now,
     };
 
-    const existingReplies = advice.replies || [];
-    const updatedReplies = [...existingReplies, replyItem];
-
     await db.collection('advice').updateOne(
       { _id: objectId, orgId: user.orgId! },
       {
-        $set: {
-          replies: updatedReplies,
-          updatedAt: now,
-        },
+        // $push is atomic, so simultaneous replies are all kept
+        $push: { replies: replyItem } as any,
+        $set: { updatedAt: now },
       }
     );
 
@@ -233,6 +229,6 @@ adviceRouter.post('/:id/reply', requirePermission(PERMISSIONS.ADVICE_REPLY), asy
       reply: replyItem,
     });
   } catch (err: any) {
-    res.status(400).json({ code: 'REPLY_FAILED', message: err.message });
+    sendRouteError(res, err, 'REPLY_FAILED');
   }
 });

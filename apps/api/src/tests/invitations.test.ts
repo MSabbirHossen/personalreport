@@ -192,7 +192,7 @@ describe('Organization Onboarding & Invitations Tests (Phase 2)', () => {
         return { uid: 'uid_existing_student', email: 'student@reportbd.org', name: 'Existing Student' };
       }
       if (token === 'token-new-invitee') {
-        return { uid: 'uid_new_invitee', email: 'newuser@reportbd.org', name: 'New Invitee' };
+        return { uid: 'uid_new_invitee', email: 'newuser@reportbd.org', name: 'New Invitee', emailVerified: true };
       }
       throw new Error('Invalid test token');
     });

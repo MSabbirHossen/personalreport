@@ -1,11 +1,13 @@
 import { Router, Response } from 'express';
 import crypto from 'node:crypto';
-import { ObjectId } from 'mongodb';
-import { AuthenticatedRequest, requireRole, requirePermission, requireAnyPermission } from '../middleware/auth.js';
+import { Db, ObjectId } from 'mongodb';
+import { AuthenticatedRequest, requirePermission, requireAnyPermission } from '../middleware/auth.js';
 import { getDb } from '../db/mongo.js';
+import { sendRouteError } from '../lib/http.js';
 import {
   CreateInvitationInputSchema,
   AssignSupervisorInputSchema,
+  UpdateMemberInputSchema,
   AuditEventsQuerySchema,
   PERMISSIONS,
 } from '@reportbd/shared';
@@ -24,7 +26,14 @@ organizationRouter.use(
   ])
 );
 
-// GET /api/v1/organization/users
+async function loadUsers(db: Db, ids: string[]): Promise<Record<string, any>> {
+  const objectIds = Array.from(new Set(ids)).filter((id) => ObjectId.isValid(id)).map((id) => new ObjectId(id));
+  if (objectIds.length === 0) return {};
+  const users = await db.collection('users').find({ _id: { $in: objectIds } }).toArray();
+  return Object.fromEntries(users.map((u) => [u._id.toString(), u]));
+}
+
+// GET /api/v1/organization/users — Members of the organization, with names
 organizationRouter.get('/users', requirePermission(PERMISSIONS.ORG_USERS_READ), async (req: AuthenticatedRequest, res: Response) => {
   try {
     const user = req.user!;
@@ -34,10 +43,105 @@ organizationRouter.get('/users', requirePermission(PERMISSIONS.ORG_USERS_READ), 
       .collection('memberships')
       .find({ orgId: user.orgId! })
       .toArray();
+    const people = await loadUsers(db, memberships.map((m) => m.userId));
 
-    res.json({ users: memberships });
+    res.json({
+      users: memberships.map((m) => ({
+        id: m._id.toString(),
+        userId: m.userId,
+        name: people[m.userId]?.name || '',
+        email: people[m.userId]?.email || '',
+        photoUrl: people[m.userId]?.photoUrl || '',
+        roles: m.roles || [],
+        status: m.status,
+        joinedAt: m.joinedAt || m.createdAt || null,
+      })),
+    });
   } catch (err: any) {
-    res.status(500).json({ code: 'FETCH_FAILED', message: err.message });
+    sendRouteError(res, err, 'FETCH_FAILED');
+  }
+});
+
+// PATCH /api/v1/organization/users/:userId — Change a member's roles or suspend them
+organizationRouter.patch('/users/:userId', sensitiveOpsLimiter, requirePermission(PERMISSIONS.ORG_INVITATIONS_MANAGE), async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const user = req.user!;
+    const targetId = req.params.userId as string;
+    const body = UpdateMemberInputSchema.parse(req.body);
+    const db = await getDb();
+    const now = new Date().toISOString();
+
+    // Admins cannot lock themselves out; another admin has to do it
+    if (targetId === user.userId) {
+      res.status(400).json({ code: 'CANNOT_EDIT_SELF', message: 'Ask another administrator to change your own access.' });
+      return;
+    }
+
+    const membership = await db.collection('memberships').findOne({ orgId: user.orgId!, userId: targetId });
+    if (!membership) {
+      res.status(404).json({ code: 'NOT_FOUND', message: 'Member not found.' });
+      return;
+    }
+    const isPlatformAdmin = (membership.roles || []).includes('platform_admin');
+    if (isPlatformAdmin && !user.roles.includes('platform_admin')) {
+      res.status(403).json({ code: 'FORBIDDEN', message: 'Only a platform administrator can change this member.' });
+      return;
+    }
+
+    const update: Record<string, any> = { updatedAt: now };
+    if (body.status) update.status = body.status;
+    if (body.roles) {
+      update.roles = Array.from(new Set([...body.roles, ...(isPlatformAdmin ? ['platform_admin'] : [])]));
+    }
+    await db.collection('memberships').updateOne({ orgId: user.orgId!, userId: targetId }, { $set: update });
+
+    await logAuditEvent(db, {
+      orgId: user.orgId!,
+      actorId: user.userId,
+      actorRole: user.roles[0],
+      action: body.status === 'suspended' ? 'member.suspended' : body.status === 'active' ? 'member.reactivated' : 'member.roles_changed',
+      entityType: 'membership',
+      entityId: membership._id.toString(),
+      metadata: {
+        memberId: targetId,
+        previousRoles: membership.roles,
+        roles: update.roles,
+        previousStatus: membership.status,
+        status: update.status,
+      },
+      ip: req.ip,
+      userAgent: req.get('user-agent'),
+    });
+
+    res.json({ success: true, roles: update.roles || membership.roles, status: update.status || membership.status });
+  } catch (err: any) {
+    sendRouteError(res, err, 'MEMBER_UPDATE_FAILED');
+  }
+});
+
+// GET /api/v1/organization/assignments — Active student-supervisor pairs
+organizationRouter.get('/assignments', requirePermission(PERMISSIONS.ORG_ASSIGNMENTS_MANAGE), async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const user = req.user!;
+    const db = await getDb();
+    const assignments = await db
+      .collection('supervisorAssignments')
+      .find({ orgId: user.orgId!, status: 'active' })
+      .toArray();
+    const people = await loadUsers(db, assignments.flatMap((a) => [a.studentId, a.supervisorId]));
+
+    res.json({
+      assignments: assignments.map((a) => ({
+        id: a._id.toString(),
+        studentId: a.studentId,
+        studentName: people[a.studentId]?.name || '',
+        supervisorId: a.supervisorId,
+        supervisorName: people[a.supervisorId]?.name || '',
+        startAt: a.startAt,
+      })),
+    });
+  } catch (err: any) {
+    sendRouteError(res, err, 'FETCH_FAILED');
   }
 });
 
@@ -49,37 +153,93 @@ organizationRouter.post('/assignments', requirePermission(PERMISSIONS.ORG_ASSIGN
     const db = await getDb();
     const now = new Date().toISOString();
 
-    const assignmentDoc = {
-      orgId: user.orgId!,
-      studentId: body.studentId,
-      supervisorId: body.supervisorId,
-      startAt: body.startAt || now,
-      status: 'active',
-      createdAt: now,
-    };
+    if (body.studentId === body.supervisorId) {
+      res.status(400).json({ code: 'INVALID_ASSIGNMENT', message: 'A person cannot supervise themselves.' });
+      return;
+    }
 
-    const insertResult = await db.collection('supervisorAssignments').insertOne(assignmentDoc);
+    const findActive = (userId: string) =>
+      db.collection('memberships').findOne({ orgId: user.orgId!, userId, status: 'active' });
+    const [student, supervisor] = await Promise.all([findActive(body.studentId), findActive(body.supervisorId)]);
+    if (!student?.roles?.includes('student')) {
+      res.status(400).json({ code: 'INVALID_STUDENT', message: 'The student must be an active student member of this organization.' });
+      return;
+    }
+    if (!supervisor?.roles?.some((r: string) => ['supervisor', 'org_admin', 'platform_admin'].includes(r))) {
+      res.status(400).json({ code: 'INVALID_SUPERVISOR', message: 'The supervisor must be an active supervisor of this organization.' });
+      return;
+    }
 
-    // Record audit event
+    const pair = { orgId: user.orgId!, studentId: body.studentId, supervisorId: body.supervisorId, status: 'active' };
+    if (await db.collection('supervisorAssignments').findOne(pair)) {
+      res.status(409).json({ code: 'ALREADY_ASSIGNED', message: 'This supervisor is already assigned to this student.' });
+      return;
+    }
+
+    const assignmentDoc = { ...pair, startAt: body.startAt || now, createdAt: now };
+    let insertedId: string;
+    try {
+      insertedId = (await db.collection('supervisorAssignments').insertOne(assignmentDoc)).insertedId.toString();
+    } catch (insertErr: any) {
+      if (insertErr?.code !== 11000) throw insertErr;
+      res.status(409).json({ code: 'ALREADY_ASSIGNED', message: 'This supervisor is already assigned to this student.' });
+      return;
+    }
+
     await logAuditEvent(db, {
       orgId: user.orgId!,
       actorId: user.userId,
       actorRole: user.roles[0],
       action: 'assignment.created',
       entityType: 'supervisorAssignment',
-      entityId: insertResult.insertedId.toString(),
+      entityId: insertedId,
       metadata: {
         studentId: body.studentId,
         supervisorId: body.supervisorId,
-        startAt: body.startAt || now,
+        startAt: assignmentDoc.startAt,
       },
       ip: req.ip,
       userAgent: req.get('user-agent'),
     });
 
-    res.json({ success: true, assignment: assignmentDoc });
+    res.json({ success: true, assignment: { id: insertedId, ...assignmentDoc } });
   } catch (err: any) {
-    res.status(400).json({ code: 'ASSIGNMENT_FAILED', message: err.message });
+    sendRouteError(res, err, 'ASSIGNMENT_FAILED');
+  }
+});
+
+// DELETE /api/v1/organization/assignments/:id — End an assignment (history is kept)
+organizationRouter.delete('/assignments/:id', requirePermission(PERMISSIONS.ORG_ASSIGNMENTS_MANAGE), async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const user = req.user!;
+    const id = req.params.id as string;
+    if (!ObjectId.isValid(id)) {
+      res.status(400).json({ code: 'INVALID_ID', message: 'Malformed assignment ID' });
+      return;
+    }
+    const db = await getDb();
+    const now = new Date().toISOString();
+    const result = await db.collection('supervisorAssignments').updateOne(
+      { _id: new ObjectId(id), orgId: user.orgId!, status: 'active' },
+      { $set: { status: 'ended', endAt: now, updatedAt: now } }
+    );
+    if (result.matchedCount === 0) {
+      res.status(404).json({ code: 'NOT_FOUND', message: 'Active assignment not found.' });
+      return;
+    }
+    await logAuditEvent(db, {
+      orgId: user.orgId!,
+      actorId: user.userId,
+      actorRole: user.roles[0],
+      action: 'assignment.ended',
+      entityType: 'supervisorAssignment',
+      entityId: id,
+      ip: req.ip,
+      userAgent: req.get('user-agent'),
+    });
+    res.json({ success: true });
+  } catch (err: any) {
+    sendRouteError(res, err, 'ASSIGNMENT_END_FAILED');
   }
 });
 
@@ -164,7 +324,7 @@ organizationRouter.post('/invitations', inviteRateLimiter, requirePermission(PER
       },
     });
   } catch (err: any) {
-    res.status(400).json({ code: 'INVITATION_CREATION_FAILED', message: err.message });
+    sendRouteError(res, err, 'INVITATION_CREATION_FAILED');
   }
 });
 
@@ -192,7 +352,7 @@ organizationRouter.get('/invitations', requirePermission(PERMISSIONS.ORG_INVITAT
       })),
     });
   } catch (err: any) {
-    res.status(500).json({ code: 'FETCH_FAILED', message: err.message });
+    sendRouteError(res, err, 'FETCH_FAILED');
   }
 });
 
@@ -237,7 +397,7 @@ organizationRouter.delete('/invitations/:id', requirePermission(PERMISSIONS.ORG_
 
     res.json({ success: true, message: 'Invitation revoked successfully.' });
   } catch (err: any) {
-    res.status(500).json({ code: 'REVOCATION_FAILED', message: err.message });
+    sendRouteError(res, err, 'REVOCATION_FAILED');
   }
 });
 
@@ -316,6 +476,6 @@ organizationRouter.get('/audit-events', sensitiveOpsLimiter, requirePermission(P
       offset,
     });
   } catch (err: any) {
-    res.status(500).json({ code: 'AUDIT_FETCH_FAILED', message: err.message });
+    sendRouteError(res, err, 'AUDIT_FETCH_FAILED');
   }
 });
