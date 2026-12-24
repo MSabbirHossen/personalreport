@@ -5,6 +5,7 @@ import {
   signInWithPopup,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
+  sendEmailVerification,
   sendPasswordResetEmail,
   updateProfile,
   signOut,
@@ -31,20 +32,17 @@ if (firebaseConfig.apiKey && firebaseConfig.apiKey !== 'AIzaSy...') {
     auth = getAuth(app);
     googleProvider = new GoogleAuthProvider();
   } catch (err) {
-    console.warn('Firebase client initialization skipped or failed:', err);
+    console.error('Firebase could not start:', err);
   }
 }
 
-export const isFirebaseConfigured = Boolean(auth);
-
 export {
-  app,
   auth,
   googleProvider,
-  firebaseConfig,
   signInWithPopup,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
+  sendEmailVerification,
   sendPasswordResetEmail,
   updateProfile,
   signOut,

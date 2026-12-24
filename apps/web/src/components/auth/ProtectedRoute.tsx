@@ -1,91 +1,73 @@
 import React from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
+import { Permission, hasAnyPermission, hasPermission } from '@reportbd/shared';
 import { useAuth } from '../../context/AuthContext.js';
 import { useLanguage } from '../../context/LanguageContext.js';
-import { BPSReportLoader } from '../common/BPSReportLoader.js';
-import { AccessDenied } from './AccessDenied.js';
-import {
-  SystemRole,
-  Permission,
-  hasPermission,
-  hasAllPermissions,
-  hasAnyPermission,
-} from '@reportbd/shared';
+import { errorKey } from '../../lib/errors.js';
+import { withRedirect } from '../../lib/redirect.js';
+import { AccessDenied } from '../ErrorPages.js';
+import { AuthFrame } from '../layout/AuthFrame.js';
+import { Loading } from '../ui.js';
 
-export interface ProtectedRouteProps {
-  children: React.ReactNode;
-  requiredPermission?: Permission;
-  requiredPermissions?: Permission[];
-  anyPermission?: Permission[];
-  requiredRole?: SystemRole;
-  requiredRoles?: SystemRole[];
-  fallback?: 'access-denied' | 'redirect';
-  redirectTo?: string;
-}
+/** Signed in, but there is nothing to show: either no organization yet, or the server did not answer. */
+const Blocked: React.FC<{ title: string; body: string; actionLabel: string }> = ({ title, body, actionLabel }) => {
+  const { t } = useLanguage();
+  const { refreshUser, logout } = useAuth();
+  const [busy, setBusy] = React.useState(false);
+  return (
+    <AuthFrame title={title} subtitle={body}>
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          className="btn btn-primary"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            await refreshUser();
+            setBusy(false);
+          }}
+        >
+          {actionLabel}
+        </button>
+        <button type="button" className="btn btn-quiet" onClick={logout}>
+          {t('nav.signOut')}
+        </button>
+      </div>
+    </AuthFrame>
+  );
+};
 
-export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
-  children,
-  requiredPermission,
-  requiredPermissions,
-  anyPermission,
-  requiredRole,
-  requiredRoles,
-  fallback = 'access-denied',
-  redirectTo,
-}) => {
-  const { user, loading } = useAuth();
-  const { locale } = useLanguage();
+/** Requires a signed-in member of an organization. */
+export const RequireMember: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { status, user, error } = useAuth();
+  const { t } = useLanguage();
+  const location = useLocation();
 
-  if (loading) {
-    return <BPSReportLoader fullScreen={true} locale={locale} />;
+  if (status === 'loading') return <Loading fullScreen />;
+  if (status === 'signedOut') return <Navigate to={withRedirect('/login', location.pathname + location.search)} replace />;
+  if (status === 'failed' || !user) {
+    return <Blocked title={t('session.unreachableTitle')} body={t(errorKey(error))} actionLabel={t('common.retry')} />;
   }
-
-  if (!user) {
-    return <Navigate to="/login" replace />;
+  if (user.roles.length === 0) {
+    return (
+      <Blocked
+        title={t('session.noMembershipTitle')}
+        body={t('session.noMembershipBody', { email: user.email })}
+        actionLabel={t('session.checkAgain')}
+      />
+    );
   }
-
-  const userRoles = (user.roles || []) as SystemRole[];
-
-  // 1. Check required single permission
-  if (requiredPermission && !hasPermission(userRoles, requiredPermission)) {
-    if (fallback === 'redirect') {
-      return <Navigate to={redirectTo || '/app/home'} replace />;
-    }
-    return <AccessDenied requiredPermission={requiredPermission} fallbackPath={redirectTo} />;
-  }
-
-  // 2. Check required all permissions
-  if (requiredPermissions && requiredPermissions.length > 0 && !hasAllPermissions(userRoles, requiredPermissions)) {
-    if (fallback === 'redirect') {
-      return <Navigate to={redirectTo || '/app/home'} replace />;
-    }
-    return <AccessDenied requiredPermission={requiredPermissions.join(', ')} fallbackPath={redirectTo} />;
-  }
-
-  // 3. Check any permission from list
-  if (anyPermission && anyPermission.length > 0 && !hasAnyPermission(userRoles, anyPermission)) {
-    if (fallback === 'redirect') {
-      return <Navigate to={redirectTo || '/app/home'} replace />;
-    }
-    return <AccessDenied requiredPermission={anyPermission.join(' | ')} fallbackPath={redirectTo} />;
-  }
-
-  // 4. Check required single role
-  if (requiredRole && !userRoles.includes(requiredRole)) {
-    if (fallback === 'redirect') {
-      return <Navigate to={redirectTo || '/app/home'} replace />;
-    }
-    return <AccessDenied requiredRole={requiredRole} fallbackPath={redirectTo} />;
-  }
-
-  // 5. Check required roles list
-  if (requiredRoles && requiredRoles.length > 0 && !userRoles.some((r) => requiredRoles.includes(r))) {
-    if (fallback === 'redirect') {
-      return <Navigate to={redirectTo || '/app/home'} replace />;
-    }
-    return <AccessDenied requiredRole={requiredRoles.join(' | ')} fallbackPath={redirectTo} />;
-  }
-
   return <>{children}</>;
 };
 
+/** Hides a screen the role cannot use. The API enforces the same rule; this only explains it. */
+export const RequirePermission: React.FC<{ permission?: Permission; any?: Permission[]; children: React.ReactNode }> = ({
+  permission,
+  any,
+  children,
+}) => {
+  const { user } = useAuth();
+  const roles = user?.roles ?? [];
+  const allowed = (!permission || hasPermission(roles, permission)) && (!any || hasAnyPermission(roles, any));
+  return allowed ? <>{children}</> : <AccessDenied />;
+};

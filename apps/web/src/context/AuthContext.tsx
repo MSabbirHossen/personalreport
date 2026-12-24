@@ -1,238 +1,164 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
-
-import { api } from '../services/api.js';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { onAuthStateChanged, reload } from '@firebase/auth';
+import { useQueryClient } from '@tanstack/react-query';
+import type { SystemRole } from '@reportbd/shared';
+import { api, ApiError } from '../services/api.js';
+import { getDevToken, setDevToken } from '../services/devSession.js';
 import {
   auth,
   googleProvider,
   signInWithPopup,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
+  sendEmailVerification,
   sendPasswordResetEmail,
   updateProfile,
   signOut,
 } from '../config/firebase.js';
-import { onAuthStateChanged, User as FirebaseUser } from '@firebase/auth';
 
-interface AuthUser {
+export interface AuthUser {
   id: string;
   name: string;
   email: string;
-  photoUrl?: string;
-  roles: string[];
+  emailVerified: boolean;
+  roles: SystemRole[];
   orgId?: string;
-  profile?: any;
+  profile?: Record<string, string>;
 }
 
+/** `failed` means signed in, but the server could not say who this is or what they may do. */
+type Status = 'loading' | 'signedOut' | 'ready' | 'failed';
+
 interface AuthContextType {
+  status: Status;
   user: AuthUser | null;
-  loading: boolean;
-  loginWithEmail: (email: string, pass: string) => Promise<void>;
-  registerWithEmail: (email: string, pass: string, name?: string) => Promise<void>;
-  resetPassword: (email: string) => Promise<void>;
+  error: unknown;
+  loginWithEmail: (email: string, password: string) => Promise<void>;
   loginWithGoogle: () => Promise<void>;
   loginDemo: () => Promise<void>;
-  logout: () => Promise<void>;
+  registerWithEmail: (email: string, password: string, name: string, returnPath: string) => Promise<void>;
+  resetPassword: (email: string) => Promise<void>;
+  sendVerification: (returnPath: string) => Promise<void>;
+  /** Asks Firebase again whether the email is confirmed, then reloads the account. */
+  recheckVerification: () => Promise<boolean>;
   refreshUser: () => Promise<void>;
+  logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+const requireAuth = () => {
+  if (!auth) throw new ApiError('NOT_CONFIGURED');
+  return auth;
+};
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const queryClient = useQueryClient();
+  const [status, setStatus] = useState<Status>('loading');
   const [user, setUser] = useState<AuthUser | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<unknown>(null);
 
-  const syncBackendUser = async (token: string, fallbackFirebaseUser?: FirebaseUser | null) => {
-    localStorage.setItem('auth_token', token);
+  /** Roles only ever come from the server. If it cannot answer, the person gets a retry, not a guess. */
+  const loadUser = useCallback(async () => {
     try {
-      const res = await api.getMe();
-      const currentUser = res.user;
-      // Auto-assign roles if user has no assigned roles in DB so dashboard and sidebar remain active
-      if (!currentUser.roles || currentUser.roles.length === 0) {
-        const isOwner = currentUser.email === 'mshossen724@gmail.com' || currentUser.email?.startsWith('admin@');
-        currentUser.roles = isOwner
-          ? ['student', 'supervisor', 'org_admin', 'platform_admin']
-          : ['student'];
-        if (!currentUser.orgId) currentUser.orgId = 'org_default';
-      }
-      setUser(currentUser);
+      const { user: current } = await api.getMe();
+      setUser(current);
+      setError(null);
+      setStatus('ready');
     } catch (err) {
-      console.warn('Backend sync failed:', err);
-      if (fallbackFirebaseUser) {
-        const isOwner = fallbackFirebaseUser.email === 'mshossen724@gmail.com' || fallbackFirebaseUser.email?.startsWith('admin@');
-        setUser({
-          id: fallbackFirebaseUser.uid,
-          name: fallbackFirebaseUser.displayName || fallbackFirebaseUser.email?.split('@')[0] || 'User',
-          email: fallbackFirebaseUser.email || '',
-          photoUrl: fallbackFirebaseUser.photoURL || undefined,
-          roles: isOwner ? ['student', 'supervisor', 'org_admin', 'platform_admin'] : ['student'],
-          orgId: 'org_default',
-        });
-      }
+      setUser(null);
+      setError(err);
+      setStatus('failed');
     }
-  };
-
-  useEffect(() => {
-    if (!auth) {
-      // Firebase not configured yet — check local token or set initial dev user if token exists
-      const savedToken = localStorage.getItem('auth_token');
-      if (savedToken) {
-        api.getMe()
-          .then((res) => setUser(res.user))
-          .catch(() => {
-            if (import.meta.env.DEV) {
-              setUser({
-                id: 'mock_user_123',
-                name: 'মো. সাব্বির হোসেন',
-                email: 'sabbir@bps-report.org',
-                roles: ['student'],
-                orgId: 'org_default',
-              });
-            } else {
-              setUser(null);
-            }
-          })
-          .finally(() => setLoading(false));
-      } else {
-        setLoading(false);
-      }
-      return;
-    }
-
-    // Real Firebase auth listener
-    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser: FirebaseUser | null) => {
-      if (firebaseUser) {
-        try {
-          const idToken = await firebaseUser.getIdToken();
-          await syncBackendUser(idToken, firebaseUser);
-        } catch (err) {
-          console.error('Error getting Firebase token:', err);
-          setUser(null);
-        }
-      } else {
-        const localToken = localStorage.getItem('auth_token');
-        if (import.meta.env.DEV && localToken === 'mock-token') {
-          // Keep demo login if in demo mode
-          try {
-            const res = await api.getMe();
-            setUser(res.user);
-          } catch {
-            setUser(null);
-          }
-        } else {
-          setUser(null);
-        }
-      }
-      setLoading(false);
-    });
-
-    return () => unsubscribe();
   }, []);
 
-  const loginWithEmail = async (email: string, pass: string) => {
-    if (!auth) throw new Error('Firebase Auth is not configured yet.');
-    const result = await signInWithEmailAndPassword(auth, email, pass);
-    const token = await result.user.getIdToken();
-    await syncBackendUser(token, result.user);
-  };
-
-  const registerWithEmail = async (email: string, pass: string, name?: string) => {
+  useEffect(() => {
+    const restoreWithoutFirebase = () => {
+      if (getDevToken()) return loadUser();
+      setUser(null);
+      setStatus('signedOut');
+    };
     if (!auth) {
-      if (import.meta.env.DEV) {
-        localStorage.setItem('auth_token', 'mock-token');
-        setUser({
-          id: 'mock_user_' + Date.now(),
-          name: name || 'নতুন শিক্ষার্থী',
-          email,
-          roles: ['student'],
-          orgId: 'org_default',
-        });
-        return;
-      }
-      throw new Error('Firebase Auth is not configured yet.');
-    }
-    const result = await createUserWithEmailAndPassword(auth, email, pass);
-    if (name && result.user) {
-      try {
-        await updateProfile(result.user, { displayName: name });
-      } catch (profileErr) {
-        console.warn('Failed to update user profile display name:', profileErr);
-      }
-    }
-    const token = await result.user.getIdToken(true);
-    await syncBackendUser(token, result.user);
-  };
-
-  const resetPassword = async (email: string) => {
-    if (!auth) {
-      if (import.meta.env.DEV) {
-        console.log(`[DEV Mode] Password reset email simulated for: ${email}`);
-        return;
-      }
-      throw new Error('Firebase Auth is not configured yet.');
-    }
-    await sendPasswordResetEmail(auth, email);
-  };
-
-  const loginWithGoogle = async () => {
-    if (!auth || !googleProvider) throw new Error('Firebase Google Auth is not configured yet.');
-    const result = await signInWithPopup(auth, googleProvider);
-    const token = await result.user.getIdToken();
-    await syncBackendUser(token, result.user);
-  };
-
-  const loginDemo = async () => {
-    if (!import.meta.env.DEV) {
-      console.warn('Demo login is strictly disabled in production.');
+      restoreWithoutFirebase();
       return;
     }
-    localStorage.setItem('auth_token', 'mock-token');
-    try {
-      const res = await api.getMe();
-      setUser(res.user);
-    } catch {
-      setUser({
-        id: 'mock_user_123',
-        name: 'মো. সাব্বির হোসেন',
-        email: 'student@bps-report.org',
-        roles: ['student'],
-        orgId: 'org_default',
-      });
-    }
-  };
+    return onAuthStateChanged(auth, (account) => {
+      if (account) loadUser();
+      else restoreWithoutFirebase();
+    });
+  }, [loadUser]);
 
-  const logout = async () => {
-    localStorage.removeItem('auth_token');
-    if (auth) {
-      await signOut(auth);
-    }
-    setUser(null);
-  };
+  const value = useMemo<AuthContextType>(() => {
+    const sendVerification = async (returnPath: string) => {
+      const account = requireAuth().currentUser;
+      if (!account) throw new ApiError('UNAUTHORIZED');
+      try {
+        await sendEmailVerification(account, { url: `${window.location.origin}${returnPath}` });
+      } catch (err: any) {
+        // The return link only works for domains authorised in Firebase; the plain email always does
+        if (!String(err?.code).includes('continue-uri')) throw err;
+        await sendEmailVerification(account);
+      }
+    };
 
-  const refreshUser = async () => {
-    const token = localStorage.getItem('auth_token');
-    if (token) {
-      const res = await api.getMe();
-      setUser(res.user);
-    }
-  };
+    return {
+      status,
+      user,
+      error,
+      sendVerification,
+      refreshUser: loadUser,
+      loginWithEmail: async (email, password) => {
+        await signInWithEmailAndPassword(requireAuth(), email.trim(), password);
+        await loadUser();
+      },
+      loginWithGoogle: async () => {
+        const instance = requireAuth();
+        if (!googleProvider) throw new ApiError('NOT_CONFIGURED');
+        await signInWithPopup(instance, googleProvider);
+        await loadUser();
+      },
+      loginDemo: async () => {
+        setDevToken('mock-token');
+        await loadUser();
+      },
+      registerWithEmail: async (email, password, name, returnPath) => {
+        const { user: account } = await createUserWithEmailAndPassword(requireAuth(), email.trim(), password);
+        // The account exists from here on; a failed name or email can be repeated later
+        await updateProfile(account, { displayName: name.trim() }).catch(() => undefined);
+        await sendVerification(returnPath).catch(() => undefined);
+        await account.getIdToken(true);
+        // The server may have created its record before the name was set above
+        await api.updateProfile({ name: name.trim() }).catch(() => undefined);
+        await loadUser();
+      },
+      resetPassword: async (email) => {
+        try {
+          await sendPasswordResetEmail(requireAuth(), email.trim());
+        } catch (err: any) {
+          // Do not reveal whether an address has an account
+          if (err?.code !== 'auth/user-not-found') throw err;
+        }
+      },
+      recheckVerification: async () => {
+        const account = requireAuth().currentUser;
+        if (!account) return false;
+        await reload(account);
+        if (!account.emailVerified) return false;
+        await account.getIdToken(true);
+        await loadUser();
+        return true;
+      },
+      logout: async () => {
+        setDevToken(null);
+        if (auth?.currentUser) await signOut(auth);
+        queryClient.clear(); // the next person on this device must not see cached reports
+        setUser(null);
+        setStatus('signedOut');
+      },
+    };
+  }, [status, user, error, loadUser, queryClient]);
 
-  return (
-    <AuthContext.Provider
-      value={{
-        user,
-        loading,
-        loginWithEmail,
-        registerWithEmail,
-        resetPassword,
-        loginWithGoogle,
-        loginDemo,
-        logout,
-        refreshUser,
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
 
 export const useAuth = () => {

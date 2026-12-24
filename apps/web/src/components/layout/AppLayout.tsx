@@ -1,26 +1,43 @@
-import React, { Suspense } from 'react';
-import { Outlet } from 'react-router-dom';
-import { Header } from './Header.js';
+import React, { Suspense, useEffect, useRef } from 'react';
+import { Outlet, useLocation } from 'react-router-dom';
+import { useLanguage } from '../../context/LanguageContext.js';
+import { Loading } from '../ui.js';
+import { MobileHeader, MobileNav } from './MobileNav.js';
 import { Sidebar } from './Sidebar.js';
-import { MobileNav } from './MobileNav.js';
-import { Footer } from './Footer.js';
-import { BPSReportLoader } from '../common/BPSReportLoader.js';
 
 export const AppLayout: React.FC = () => {
+  const { t } = useLanguage();
+  const { pathname } = useLocation();
+  const main = useRef<HTMLElement>(null);
+  const firstRender = useRef(true);
+
+  // A new page starts at its top, and screen readers hear that it changed
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    window.scrollTo(0, 0);
+    main.current?.focus({ preventScroll: true });
+  }, [pathname]);
+
   return (
-    <div className="min-h-screen flex flex-col bg-theme-bg text-theme-text transition-colors duration-200 islamic-pattern">
-      <Header />
-      <div className="flex flex-1 w-full max-w-[var(--content-width,100%)] mx-auto">
-        <Sidebar />
-        <div className="flex-1 flex flex-col min-w-0">
-          <main className="flex-1 p-3.5 sm:p-6 lg:p-8 pb-20 lg:pb-8 overflow-x-hidden min-w-0">
-            <Suspense fallback={<BPSReportLoader fullScreen={false} />}>
-              <Outlet />
-            </Suspense>
-          </main>
-          <Footer />
-        </div>
-      </div>
+    <div className="lg:flex">
+      <a href="#main" className="btn btn-primary sr-only z-50 focus:not-sr-only focus:fixed focus:start-3 focus:top-3 focus:px-4">
+        {t('common.skipToContent')}
+      </a>
+      <Sidebar />
+      <MobileHeader />
+      <main
+        ref={main}
+        id="main"
+        tabIndex={-1}
+        className="mx-auto min-h-dvh w-full min-w-0 max-w-6xl flex-1 px-4 pb-28 pt-6 outline-none sm:px-6 lg:px-10 lg:pb-12 lg:pt-10 print:max-w-none print:p-0"
+      >
+        <Suspense fallback={<Loading />}>
+          <Outlet />
+        </Suspense>
+      </main>
       <MobileNav />
     </div>
   );

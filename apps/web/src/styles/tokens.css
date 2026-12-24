@@ -1,123 +1,83 @@
+/*
+ * Design tokens. The look comes from the paper report book: a bottle-green cloth
+ * cover (navigation), green-ruled pages (rows, not cards) and red ink reserved for
+ * today and for things that need attention.
+ */
 :root {
   color-scheme: light;
 
-  /* Brand colors - Bangladesh & Saudi heritage */
-  --brand-bangladesh: #006a4e;
-  --brand-saudi: #0b6b3a;
-  --brand-red: #e63946;
-  --brand-green-bright: #0aa879;
+  --page: #eaf0ec;
+  --sheet: #ffffff;
+  --sheet-muted: #f3f7f4;
+  --ink: #14261f;
+  --ink-soft: #4b5f56;
+  --rule: #d2ded6;
+  --rule-strong: #788e83;
+  --primary: #0b5b45;
+  --primary-hover: #084635;
+  --primary-ink: #ffffff;
+  --primary-soft: #dcebe3;
+  --alert: #b3261e;
+  --alert-soft: #fbe9e7;
+  --caution: #7a4f00;
+  --caution-soft: #fbf0d6;
+  --cover: #0b4a39;
+  --cover-active: #0f6049;
+  --cover-ink: #ffffff;
+  --cover-ink-soft: #bcd8cc;
+  --focus: #1458c8;
 
-  /* Light theme semantic tokens */
-  --bg: #f7faf8;
-  --surface: #ffffff;
-  --surface-raised: #ffffff;
-  --surface-muted: #edf3f0;
-  --text: #102a25;
-  --text-muted: #536760;
-  --text-subtle: #6b7e77;
-  --border: #d9e5df;
-  --border-strong: #b8cbc2;
-  --primary: #006a4e;
-  --primary-hover: #00563f;
-  --primary-contrast: #ffffff;
-  --accent: #e63946;
-  --accent-soft: #ffeaec;
-  --success: #167647;
-  --info: #2166d1;
-  --warning: #965500;
-  --danger: #b42332;
-  --focus-ring: #2684ff;
-
-  /* Shadows */
-  --shadow-sm: 0 1px 3px rgb(16 42 37 / 8%);
-  --shadow-md: 0 12px 30px rgb(16 42 37 / 10%);
-  --shadow-lg: 0 20px 40px rgb(16 42 37 / 12%);
-
-  /* Radii */
-  --radius-sm: 8px;
-  --radius-md: 14px;
-  --radius-lg: 22px;
-  --radius-pill: 999px;
-
-  /* Spacing */
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 20px;
-  --space-6: 24px;
-  --space-8: 32px;
-  --space-10: 40px;
-  --space-12: 48px;
-
-  /* Layout */
-  --content-width: 100%;
-
-  /* Centralized Typography Scale Tokens */
+  /* Text sizes. --font-scale is the reader's own preference. */
   --font-scale: 1;
-  --lh-body: 1.65;
+  --lh-body: 1.6;
   --lh-heading: 1.3;
+  --text-2xs: calc(0.75rem * var(--font-scale));
+  --text-xs: calc(0.8125rem * var(--font-scale));
+  --text-sm: calc(0.9375rem * var(--font-scale));
+  --text-base: calc(1.0625rem * var(--font-scale));
+  --text-lg: calc(1.1875rem * var(--font-scale));
+  --text-xl: calc(1.375rem * var(--font-scale));
+  --text-2xl: calc(1.625rem * var(--font-scale));
+  --text-3xl: calc(2rem * var(--font-scale));
+  --text-4xl: calc(2.625rem * var(--font-scale));
 
-  /* Font size scale calibrated for 17-18px body and 16px minimum for interactive text */
-  --text-2xs: calc(0.8125rem * var(--font-scale)); /* ~13px */
-  --text-xs: calc(0.9375rem * var(--font-scale));   /* ~15px */
-  --text-sm: calc(1rem * var(--font-scale));        /* ~16px */
-  --text-base: calc(1.125rem * var(--font-scale));  /* ~18px (default body / form text) */
-  --text-lg: calc(1.25rem * var(--font-scale));     /* ~20px (card headings / emphasis) */
-  --text-xl: calc(1.375rem * var(--font-scale));    /* ~22px (card titles) */
-  --text-2xl: calc(1.625rem * var(--font-scale));   /* ~26px (section headings) */
-  --text-3xl: calc(2rem * var(--font-scale));       /* ~32px (page headings) */
-  --text-4xl: calc(2.375rem * var(--font-scale));   /* ~38px (hero / dashboard titles) */
-
-  /* Typography Families */
-  --font-bangla: "Noto Sans Bengali", "Hind Siliguri", sans-serif;
-  --font-latin: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-arabic: "Noto Sans Arabic", "Noto Naskh Arabic", sans-serif;
-  --font-ui: var(--font-latin);
+  /* Anek Bangla draws Bangla and Latin in one design, so mixed lines sit together */
+  --font-ui: 'Anek Bangla Variable', 'Noto Sans Bengali', system-ui, sans-serif;
+  --font-arabic: 'IBM Plex Sans Arabic', 'Anek Bangla Variable', 'Noto Sans Arabic', system-ui, sans-serif;
 }
 
-/* User Text Size Preferences */
-:root[data-text-size="standard"],
-html[data-text-size="standard"] {
+:root[data-text-size="standard"] {
   --font-scale: 1;
 }
 
-:root[data-text-size="large"],
-html[data-text-size="large"] {
+:root[data-text-size="large"] {
   --font-scale: 1.15;
 }
 
-:root[data-text-size="extra-large"],
-html[data-text-size="extra-large"] {
+:root[data-text-size="extra-large"] {
   --font-scale: 1.30;
 }
 
-:root[data-theme="dark"],
-:root.dark {
+:root[data-theme="dark"] {
   color-scheme: dark;
 
-  /* Dark theme semantic tokens */
-  --bg: #081b17;
-  --surface: #102923;
-  --surface-raised: #16352d;
-  --surface-muted: #1b3a32;
-  --text: #eef8f3;
-  --text-muted: #c1d3ca;
-  --text-subtle: #9ab3a7;
-  --border: #2b4b41;
-  --border-strong: #45685b;
-  --primary: #10a879;
-  --primary-hover: #31c895;
-  --primary-contrast: #041a13;
-  --accent: #ff5966;
-  --accent-soft: #48252b;
-  --success: #59d99a;
-  --info: #83b8ff;
-  --warning: #ffc266;
-  --danger: #ff8790;
-  --focus-ring: #8ec5ff;
-
-  --shadow-sm: 0 1px 3px rgb(0 0 0 / 25%);
-  --shadow-md: 0 14px 34px rgb(0 0 0 / 35%);
-  --shadow-lg: 0 20px 45px rgb(0 0 0 / 40%);
+  --page: #12211b;
+  --sheet: #1a2d25;
+  --sheet-muted: #21372e;
+  --ink: #e7f0ea;
+  --ink-soft: #a9beb3;
+  --rule: #30483d;
+  --rule-strong: #6f8c7f;
+  --primary: #7fcfac;
+  --primary-hover: #9cdcc0;
+  --primary-ink: #0c241b;
+  --primary-soft: #24473a;
+  --alert: #ff9a8f;
+  --alert-soft: #46241f;
+  --caution: #f0c46c;
+  --caution-soft: #40351a;
+  --cover: #0b1a14;
+  --cover-active: #1c3a2e;
+  --cover-ink-soft: #9db8ab;
+  --focus: #9cc2ff;
 }

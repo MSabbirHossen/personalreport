@@ -3,7 +3,6 @@ import React from 'react';
 export interface BPSReportLogoProps {
   size?: number;
   wordmark?: boolean;
-  tagline?: boolean;
   className?: string;
   title?: string;
   variant?: 'full' | 'emblem' | 'compact' | 'monochrome';
@@ -21,7 +20,6 @@ export interface BPSReportLogoProps {
 export const BPSReportLogo: React.FC<BPSReportLogoProps> = ({
   size = 40,
   wordmark = true,
-  tagline = false,
   className = '',
   title = 'BPS Report',
   variant = 'compact',
@@ -41,10 +39,9 @@ export const BPSReportLogo: React.FC<BPSReportLogoProps> = ({
       width={size}
       height={size}
       viewBox="0 0 64 64"
-      role="img"
-      aria-label={title}
+      {...(showWordmark ? { 'aria-hidden': true } : { role: 'img', 'aria-label': title })}
       focusable="false"
-      className="shrink-0 transition-transform duration-200 hover:scale-[1.03]"
+      className="shrink-0"
     >
       {/* Outer Geometric Shield */}
       {/* Left: Bangladesh Deep Green Field */}
@@ -156,26 +153,9 @@ export const BPSReportLogo: React.FC<BPSReportLogoProps> = ({
   }
 
   return (
-    <span className={`inline-flex items-center gap-2.5 min-w-0 ${className}`}>
+    <span className={`inline-flex min-w-0 items-center gap-2.5 ${className}`}>
       {emblemSvg}
-      <span className="flex flex-col leading-tight min-w-0">
-        <span className="font-bold tracking-tight text-base sm:text-lg text-theme-text font-latin flex items-center gap-1">
-          <span>BPS</span>
-          <span className="text-[var(--primary)] font-extrabold">Report</span>
-        </span>
-        {tagline ? (
-          <span className="hidden sm:block text-[10px] text-theme-text-muted tracking-tight font-medium font-latin">
-            Better Data · Brighter Future
-          </span>
-        ) : (
-          <span className="hidden sm:block text-[10px] text-theme-text-muted tracking-tight">
-            ব্যক্তিগত রিপোর্ট প্ল্যাটফর্ম
-          </span>
-        )}
-      </span>
+      <span className="whitespace-nowrap text-lg font-bold">BPS Report</span>
     </span>
   );
 };
-
-// Backward-compatible alias
-export const ReportBDLogo = BPSReportLogo;

@@ -39,7 +39,7 @@ export default defineConfig({
         manualChunks: {
           vendor: ['react', 'react-dom', 'react-router-dom'],
           query: ['@tanstack/react-query'],
-          ffirebase: ['@firebase/app', '@firebase/auth'],
+          firebase: ['@firebase/app', '@firebase/auth'],
           icons: ['lucide-react'],
         },
       },

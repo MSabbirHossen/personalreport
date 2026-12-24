@@ -1,3 +1,6 @@
+@import '@fontsource-variable/anek-bangla/wght.css';
+@import '@fontsource/ibm-plex-sans-arabic/400.css';
+@import '@fontsource/ibm-plex-sans-arabic/600.css';
 @import './styles/tokens.css';
 
 @tailwind base;
@@ -5,439 +8,282 @@
 @tailwind utilities;
 
 @layer base {
-  *, *::before, *::after {
-    box-sizing: border-box;
-  }
-
   html {
     min-width: 320px;
-    background-color: var(--bg);
-    color: var(--text);
+    -webkit-text-size-adjust: 100%;
   }
 
   body {
     margin: 0;
-    background-color: var(--bg);
-    color: var(--text);
+    background-color: var(--page);
+    color: var(--ink);
     font-family: var(--font-ui);
     font-size: var(--text-base);
     line-height: var(--lh-body);
-    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
     -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-    text-rendering: optimizeLegibility;
   }
 
-  :lang(bn), [lang="bn"] {
-    font-family: var(--font-bangla);
-    line-height: 1.68;
+  /* Room for vowel signs above and below the line */
+  :lang(bn) {
+    line-height: 1.65;
   }
 
-  :lang(ar), [lang="ar"], [dir="rtl"] {
+  :lang(ar) {
     font-family: var(--font-arabic);
-    line-height: 1.72;
+    line-height: 1.75;
   }
 
-  :lang(en), [lang="en"] {
-    font-family: var(--font-latin);
-    line-height: 1.6;
+  h1, h2, h3 {
+    line-height: var(--lh-heading);
+    text-wrap: balance;
   }
 
   :focus-visible {
-    outline: 2px solid var(--focus-ring);
+    outline: 3px solid var(--focus);
     outline-offset: 2px;
   }
 
   ::selection {
-    color: var(--primary-contrast);
+    color: var(--primary-ink);
     background: var(--primary);
   }
 
-  button, input, textarea, select {
+  /* Text in form controls never drops under 16px, or iOS zooms the page on focus */
+  input, select, textarea {
     font-family: inherit;
+    font-size: max(16px, var(--text-base));
   }
 }
 
-/* RTL and Logical Support */
-[dir="rtl"] {
-  text-align: start;
+@layer components {
+  .sheet {
+    background: var(--sheet);
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: 0.5rem 1rem;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    line-height: 1.3;
+    text-align: center;
+    cursor: pointer;
+  }
+
+  .btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .btn-primary {
+    background: var(--primary);
+    color: var(--primary-ink);
+  }
+
+  .btn-primary:not(:disabled):hover {
+    background: var(--primary-hover);
+  }
+
+  .btn-quiet {
+    background: var(--sheet);
+    border-color: var(--rule-strong);
+    color: var(--ink);
+  }
+
+  .btn-quiet:not(:disabled):hover {
+    background: var(--sheet-muted);
+  }
+
+  .btn-danger {
+    background: var(--sheet);
+    border-color: var(--alert);
+    color: var(--alert);
+  }
+
+  .btn-danger:not(:disabled):hover {
+    background: var(--alert-soft);
+  }
+
+  .btn-icon {
+    width: 44px;
+    padding: 0;
+  }
+
+  .input {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--rule-strong);
+    border-radius: 6px;
+    background: var(--sheet);
+    color: var(--ink);
+  }
+
+  /* Browsers size these differently from text fields */
+  select.input,
+  input[type="date"].input {
+    height: 48px;
+    padding-block: 0;
+  }
+
+  .input::placeholder {
+    color: var(--ink-soft);
+  }
+
+  .input:disabled {
+    background: var(--sheet-muted);
+    color: var(--ink-soft);
+  }
+
+  .input[aria-invalid="true"] {
+    border-color: var(--alert);
+    box-shadow: inset 0 0 0 1px var(--alert);
+  }
+
+  .link {
+    color: var(--primary);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .link:hover {
+    text-decoration-thickness: 2px;
+  }
+
+  /* Rows on ruled paper */
+  .ruled > * + * {
+    border-top: 1px solid var(--rule);
+  }
+
+  .dialog {
+    width: min(30rem, calc(100vw - 2rem));
+    max-height: calc(100dvh - 2rem);
+    margin: auto;
+    padding: 1.5rem;
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    background: var(--sheet);
+    color: var(--ink);
+    box-shadow: 0 24px 60px rgb(8 30 22 / 35%);
+  }
+
+  .dialog::backdrop {
+    background: rgb(8 30 22 / 55%);
+  }
+
+  .drawer {
+    width: min(20rem, 88vw);
+    height: 100dvh;
+    max-height: none;
+    margin: 0 0 0 auto;
+    padding: 0;
+    border: 0;
+    background: var(--cover);
+    color: var(--cover-ink);
+  }
+
+  .drawer::backdrop {
+    background: rgb(8 30 22 / 55%);
+  }
 }
 
-[dir="rtl"] .rtl-flip,
-[dir="rtl"] .rb-directional-icon {
+[dir="rtl"] .drawer {
+  margin: 0 auto 0 0;
+}
+
+[dir="rtl"] .rtl-flip {
   transform: scaleX(-1);
 }
 
-/* Islamic Geometric Pattern Treatments (Authentic, visible 8-point stars all over the project) */
-html,
-body,
-.bg-theme-bg,
-.app-bg-pattern {
-  background-color: var(--bg);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%23006a4e' stroke-opacity='.10' stroke-width='1.1'%3E%3Cpath d='M32 2 42 22 62 32 42 42 32 62 22 42 2 32 22 22Z'/%3E%3Cpath d='M32 12 37 27 52 32 37 37 32 52 27 37 12 32 27 27Z'/%3E%3C/g%3E%3C/svg%3E");
-  background-repeat: repeat;
-}
-
-body {
-  background-attachment: fixed;
-}
-
-[data-theme="dark"] html,
-[data-theme="dark"] body,
-[data-theme="dark"] .bg-theme-bg,
-[data-theme="dark"] .app-bg-pattern,
-.dark html,
-.dark body,
-.dark .bg-theme-bg,
-.dark .app-bg-pattern {
-  background-color: var(--bg);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%2334d399' stroke-opacity='.11' stroke-width='1.1'%3E%3Cpath d='M32 2 42 22 62 32 42 42 32 62 22 42 2 32 22 22Z'/%3E%3Cpath d='M32 12 37 27 52 32 37 37 32 52 27 37 12 32 27 27Z'/%3E%3C/g%3E%3C/svg%3E");
-  background-repeat: repeat;
-}
-
-/* Card Surfaces with Islamic Geometric Pattern */
-.bg-theme-surface,
-.rb-card,
-.card-pattern,
-.islamic-card {
-  background-color: var(--surface);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%23006a4e' stroke-opacity='.10' stroke-width='1.1'%3E%3Cpath d='M32 2 42 22 62 32 42 42 32 62 22 42 2 32 22 22Z'/%3E%3Cpath d='M32 12 37 27 52 32 37 37 32 52 27 37 12 32 27 27Z'/%3E%3C/g%3E%3C/svg%3E");
-  background-repeat: repeat;
-}
-
-[data-theme="dark"] .bg-theme-surface,
-[data-theme="dark"] .rb-card,
-[data-theme="dark"] .card-pattern,
-[data-theme="dark"] .islamic-card,
-.dark .bg-theme-surface,
-.dark .rb-card,
-.dark .card-pattern,
-.dark .islamic-card {
-  background-color: var(--surface);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%2334d399' stroke-opacity='.12' stroke-width='1.1'%3E%3Cpath d='M32 2 42 22 62 32 42 42 32 62 22 42 2 32 22 22Z'/%3E%3Cpath d='M32 12 37 27 52 32 37 37 32 52 27 37 12 32 27 27Z'/%3E%3C/g%3E%3C/svg%3E");
-  background-repeat: repeat;
-}
-
-/* Standalone & Overlay Pattern Classes */
-.rb-pattern,
-.islamic-pattern {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%23006a4e' stroke-opacity='.09' stroke-width='1.1'%3E%3Cpath d='M32 2 42 22 62 32 42 42 32 62 22 42 2 32 22 22Z'/%3E%3Cpath d='M32 12 37 27 52 32 37 37 32 52 27 37 12 32 27 27Z'/%3E%3C/g%3E%3C/svg%3E");
-  background-repeat: repeat;
-}
-
-[data-theme="dark"] .rb-pattern,
-[data-theme="dark"] .islamic-pattern,
-.dark .rb-pattern,
-.dark .islamic-pattern {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%2334d399' stroke-opacity='.10' stroke-width='1.1'%3E%3Cpath d='M32 2 42 22 62 32 42 42 32 62 22 42 2 32 22 22Z'/%3E%3Cpath d='M32 12 37 27 52 32 37 37 32 52 27 37 12 32 27 27Z'/%3E%3C/g%3E%3C/svg%3E");
-  background-repeat: repeat;
-}
-
-/* Preserve Frosted Glass on Header */
-header.bg-theme-surface,
-header.backdrop-blur-md {
-  background-image: none;
-}
-
-/* Ensure Form Inputs Maintain Solid Clean Fills */
-input, select, textarea {
-  background-image: none !important;
-}
-
-/* Layered support for hero banners with gradients */
-.bg-gradient-to-r.islamic-pattern,
-.bg-gradient-to-r.rb-pattern {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='.12' stroke-width='1.1'%3E%3Cpath d='M32 2 42 22 62 32 42 42 32 62 22 42 2 32 22 22Z'/%3E%3Cpath d='M32 12 37 27 52 32 37 37 32 52 27 37 12 32 27 27Z'/%3E%3C/g%3E%3C/svg%3E"), linear-gradient(to right, var(--tw-gradient-stops));
-  background-repeat: repeat;
-}
-
-/* Shimmer Skeleton */
-.rb-skeleton {
-  border-radius: var(--radius-sm);
-  background: linear-gradient(90deg, var(--surface-muted) 25%, var(--border) 50%, var(--surface-muted) 75%);
-  background-size: 200% 100%;
-  animation: rb-shimmer 1.4s ease-in-out infinite;
-}
-
-@keyframes rb-shimmer {
-  to {
-    background-position-x: -200%;
-  }
-}
-
-/* Design System Core Component Classes */
-.rb-card {
-  min-width: 0;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sm);
-  padding: var(--space-5);
-}
-
-.rb-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 42px;
-  padding: 10px 16px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  background: var(--primary);
-  color: var(--primary-contrast);
-  font-weight: 700;
-  text-decoration: none;
-  transition: background 0.18s ease, transform 0.18s ease;
-}
-
-.rb-button:hover {
-  background: var(--primary-hover);
-}
-
-.rb-button:active {
-  transform: translateY(1px);
-}
-
-.rb-button--outline {
-  color: var(--primary);
-  border-color: var(--border-strong);
-  background: transparent;
-}
-
-.rb-button--danger {
-  background: var(--danger);
-  color: #ffffff;
-}
-
-.rb-input {
-  width: 100%;
-  min-height: 44px;
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-}
-
-.rb-input:focus {
-  outline: 2px solid var(--focus-ring);
-  border-color: var(--primary);
-}
-
-.rb-input[aria-invalid="true"] {
-  border-color: var(--danger);
-}
-
-.rb-badge {
-  display: inline-flex;
-  align-items: center;
-  border-radius: var(--radius-pill);
-  padding: 4px 9px;
-  font-size: 0.78rem;
-  font-weight: 700;
-  background: var(--surface-muted);
-  color: var(--text-muted);
-}
-
-.rb-badge--success {
-  color: var(--success);
-  background: var(--surface-muted);
-}
-
-.rb-badge--warning {
-  color: var(--warning);
-  background: var(--surface-muted);
-}
-
-.rb-badge--danger {
-  color: var(--danger);
-  background: var(--accent-soft);
-}
-
-/* Institutional Heritage Theme Synchronizer */
-.dark .bg-slate-950,
-[data-theme="dark"] .bg-slate-950 {
-  background-color: var(--bg) !important;
-}
-
-.dark .bg-slate-900,
-[data-theme="dark"] .bg-slate-900 {
-  background-color: var(--surface) !important;
-}
-
-.dark .bg-slate-800,
-[data-theme="dark"] .bg-slate-800 {
-  background-color: var(--surface-muted) !important;
-}
-
-.dark .border-slate-800,
-.dark .border-slate-700,
-[data-theme="dark"] .border-slate-800 {
-  border-color: var(--border) !important;
-}
-
-.dark .text-slate-100,
-.dark .text-slate-200,
-[data-theme="dark"] .text-slate-100 {
-  color: var(--text) !important;
-}
-
-.dark .text-slate-400,
-.dark .text-slate-500,
-[data-theme="dark"] .text-slate-400 {
-  color: var(--text-muted) !important;
-}
-
-
-/* Custom scrollbar */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.4);
-  border-radius: 9999px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.7);
-}
-
-/* Glassmorphic utilities */
-.glass-panel {
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-}
-
-.dark .glass-panel,
-[data-theme="dark"] .glass-panel {
-  background: rgba(16, 41, 35, 0.85);
-}
-
-/* Table sticky headers and styling */
-.report-grid th {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-}
-
-.report-grid td:first-child,
-.report-grid th:first-child {
-  position: sticky;
-  left: 0;
-  z-index: 25;
-}
-
-/* Print-only elements are hidden on screen */
 .print-only {
-  display: none !important;
+  display: none;
 }
 
-/* Comprehensive A4 Print Stylesheet (PLAN-04) */
 @page {
   size: A4 portrait;
-  margin: 12mm 15mm 15mm 15mm;
+  margin: 12mm;
+}
+
+@page wide {
+  size: A4 landscape;
+  margin: 8mm;
 }
 
 @media print {
-  /* Hide application navigation, sidebar, headers, and interactive action buttons */
-  nav,
-  aside,
-  header,
-  footer,
-  button:not(.print-include),
+  :root,
+  :root[data-theme="dark"] {
+    --page: #ffffff;
+    --sheet: #ffffff;
+    --sheet-muted: #ffffff;
+    --ink: #000000;
+    --ink-soft: #333333;
+    --rule: #999999;
+    --rule-strong: #666666;
+    --primary: #000000;
+    --primary-soft: #dddddd;
+    --font-scale: 0.7;
+  }
+
   .no-print {
     display: none !important;
   }
 
-  /* Show dedicated print-only elements */
   .print-only {
-    display: block !important;
-  }
-  .print-only-flex {
-    display: flex !important;
-  }
-  .print-only-grid {
-    display: grid !important;
+    display: block;
   }
 
-  /* Page base resets for crisp high-contrast printing */
-  html,
-  body {
-    background: #ffffff !important;
-    color: #0f172a !important;
-    font-size: 10pt !important;
-    line-height: 1.4 !important;
-    font-family: 'SolaimanLipi', 'Kalpurush', 'Noto Sans Bengali', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
-    width: 100% !important;
-    margin: 0 !important;
-    padding: 0 !important;
+  .print-wide {
+    page: wide;
   }
 
-  .print-container {
-    max-width: 100% !important;
-    width: 100% !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    box-shadow: none !important;
-    border: none !important;
+  /* 32 columns have to share one landscape page */
+  .print-wide table {
+    table-layout: fixed;
+    font-size: 5.5pt;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
   }
 
-  .print-avoid-break {
-    page-break-inside: avoid !important;
-    break-inside: avoid !important;
+  .print-wide button {
+    min-height: 0;
+    padding: 0;
+    text-decoration: none;
+    white-space: normal;
   }
 
-  .print-card {
-    page-break-inside: avoid !important;
-    break-inside: avoid !important;
-    border: 1px solid #cbd5e1 !important;
-    border-radius: 8px !important;
-    padding: 10px 14px !important;
-    margin-bottom: 12px !important;
-    background: #ffffff !important;
+  .print-wide th,
+  .print-wide td {
+    position: static !important;
+    min-width: 0 !important;
+    padding: 1.5pt !important;
+    border: 0.5pt solid #999999;
   }
 
-  table {
-    width: 100% !important;
-    border-collapse: collapse !important;
-    page-break-inside: auto;
-  }
-
-  tr {
-    page-break-inside: avoid !important;
-    break-inside: avoid !important;
+  .print-flow {
+    max-height: none !important;
+    overflow: visible !important;
   }
 
   thead {
-    display: table-header-group !important;
+    display: table-header-group;
   }
 
-  th,
-  td {
-    border-color: #cbd5e1 !important;
-    color: #0f172a !important;
-  }
-
-  .print-signatures {
-    page-break-inside: avoid !important;
-    break-inside: avoid !important;
-    margin-top: 24px !important;
-    padding-top: 16px !important;
-    border-top: 1px solid #94a3b8 !important;
+  tr,
+  .avoid-break {
+    break-inside: avoid;
   }
 }
 
-/* Reduced motion accessibility */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     scroll-behavior: auto !important;
