@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
-import admin from 'firebase-admin';
+import { cert, getApps, initializeApp } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
 import { ObjectId } from 'mongodb';
 import { config } from '../config/index.js';
 import { getDb } from '../db/mongo.js';
@@ -19,11 +20,11 @@ let firebaseAppInitialized = false;
 
 if (config.firebase.projectId) {
   try {
-    if (admin.apps.length > 0) {
+    if (getApps().length > 0) {
       firebaseAppInitialized = true;
     } else if (config.firebase.clientEmail && config.firebase.privateKey) {
-      admin.initializeApp({
-        credential: admin.credential.cert({
+      initializeApp({
+        credential: cert({
           projectId: config.firebase.projectId,
           clientEmail: config.firebase.clientEmail,
           privateKey: config.firebase.privateKey,
@@ -32,7 +33,7 @@ if (config.firebase.projectId) {
       firebaseAppInitialized = true;
       console.log('✅ Firebase Admin initialized with service account');
     } else {
-      admin.initializeApp({
+      initializeApp({
         projectId: config.firebase.projectId,
       });
       firebaseAppInitialized = true;
@@ -44,7 +45,7 @@ if (config.firebase.projectId) {
 }
 
 export function isFirebaseInitialized(): boolean {
-  return firebaseAppInitialized || admin.apps.length > 0;
+  return firebaseAppInitialized || getApps().length > 0;
 }
 
 export interface AuthenticatedRequest extends Request {
@@ -116,7 +117,7 @@ export async function requireAuth(
       name = 'Md. Sabbir Hossen';
     } else if (isFirebaseInitialized()) {
       // Standard cryptographic verification via Firebase Admin SDK
-      const decodedToken = await admin.auth().verifyIdToken(token);
+      const decodedToken = await getAuth().verifyIdToken(token);
       firebaseUid = decodedToken.uid;
       email = decodedToken.email || '';
       name = (decodedToken as any).name || decodedToken.email?.split('@')[0] || 'User';

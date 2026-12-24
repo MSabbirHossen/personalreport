@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+
 import { api } from '../services/api.js';
 import {
   auth,
@@ -10,7 +11,7 @@ import {
   updateProfile,
   signOut,
 } from '../config/firebase.js';
-import { onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
+import { onAuthStateChanged, User as FirebaseUser } from '@firebase/auth';
 
 interface AuthUser {
   id: string;

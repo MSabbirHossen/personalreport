@@ -1,4 +1,4 @@
-import { initializeApp, getApps, FirebaseApp } from 'firebase/app';
+import { initializeApp, getApps, FirebaseApp } from '@firebase/app';
 import {
   getAuth,
   GoogleAuthProvider,
@@ -9,7 +9,7 @@ import {
   updateProfile,
   signOut,
   Auth,
-} from 'firebase/auth';
+} from '@firebase/auth';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,

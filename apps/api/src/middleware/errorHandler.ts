@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
-import { ZodError } from 'zod';
+import { ZodError } from 'zod/v3';
 import { config } from '../config/index.js';
 
 export function errorHandler(
