@@ -1,8 +1,6 @@
 # BPS_Report — Security Findings & Remediation Log
 
-**Audit Date:** 2026-10-24  
-**Audit Scope:** Full codebase audit covering `apps/api`, `apps/web`, `packages/shared`, configuration, and Firebase rules.  
-**Phase Status:** Remediated & Verified
+Findings 1 to 22 date from the audit of 2026-10-24 and are kept as written. The review of 2026-12-24 at the end found further problems, some in fixes recorded here as resolved.
 
 ---
 
@@ -268,3 +266,22 @@
   2. Implemented `sanitizeMongoUri(uri)` to strip embedded username and password credentials (`mongodb://***:***@...`) before logging target connection URIs.
   3. Added subtest `RealMongo-0` confirming that attempts to target `NODE_ENV=production`, remote clusters, unapproved DB names, or empty configurations are rejected immediately without connecting.
 - **Verification Evidence:** `RealMongo-0: target safety guards reject production, remote clusters, unapproved DB names, and sanitize credentials` passed in `apps/api/src/tests/realMongoIntegration.test.ts`.
+
+---
+
+## Review of 2026-12-24
+
+| # | Problem | Severity | Fix |
+|---|---|---|---|
+| 23 | Certain email addresses, and any address containing "admin", became administrators at sign-in | Critical | Roles come only from memberships. `admin:grant` creates the first administrator |
+| 24 | An invitation could be accepted by an account with a different or unconfirmed email | High | The confirmed email must match the invitation |
+| 25 | Accepting an invitation could lift a suspension or replace existing roles | High | Suspended members are refused, and roles are added |
+| 26 | Reviewers could read monthly reports that were still drafts | High | Drafts are left out of every reviewer endpoint |
+| 27 | Query values were passed to MongoDB unchecked, so operators could widen a search | High | All input is validated, and metric ids and dates are restricted |
+| 28 | Rate limits were counted per process, and different limits shared a counter | Medium | Counted in MongoDB, separately per limit |
+| 29 | Some error answers contained database details | Medium | Generic answers with a request id. Details go to the log |
+| 30 | The sign-in token was copied to `localStorage` | Medium | Only the Firebase SDK holds it |
+| 31 | The site sent no Content Security Policy or HSTS header | Medium | Set in both `vercel.json` files |
+| 32 | Firebase Storage accepted uploads that the app never uses | Low | Rules refuse everything |
+
+Tests for 23 to 29 are in `apps/api/src/tests/accessControl.test.ts`.

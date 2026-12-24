@@ -1,5 +1,7 @@
 # BPS_Report — Phase Status Ledger
 
+> Historical record, kept as written. Screens, paths and test counts have changed since. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for the current state.
+
 ## Phase 1: Authentication and Security Foundation
 **Target Milestone:** Hardening Foundation for V1 Pilot  
 **Status:** Completed (Remediation & Testing Verified)  
