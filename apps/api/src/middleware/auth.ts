@@ -4,6 +4,7 @@ import { getAuth } from 'firebase-admin/auth';
 import { ObjectId } from 'mongodb';
 import { config } from '../config/index.js';
 import { getDb } from '../db/mongo.js';
+import { logger } from '../lib/logger.js';
 import {
   UserAuthContext,
   SystemRole,
@@ -31,16 +32,16 @@ if (config.firebase.projectId) {
         }),
       });
       firebaseAppInitialized = true;
-      console.log('✅ Firebase Admin initialized with service account');
+      logger.info('firebase_ready', { credential: 'service_account' });
     } else {
       initializeApp({
         projectId: config.firebase.projectId,
       });
       firebaseAppInitialized = true;
-      console.log('✅ Firebase Admin initialized with Project ID:', config.firebase.projectId);
+      logger.info('firebase_ready', { credential: 'project_id_only' });
     }
   } catch (err) {
-    console.warn('⚠️ Firebase Admin init warning:', err);
+    logger.error('firebase_init_failed', { error: (err as Error)?.message });
   }
 }
 
@@ -50,17 +51,34 @@ export function isFirebaseInitialized(): boolean {
 
 export interface AuthenticatedRequest extends Request {
   user?: UserAuthContext;
+  /** True only when the identity provider has confirmed the address. */
+  emailVerified?: boolean;
 }
 
 /**
  * Token verifier function type (allows injection in unit tests)
  */
-export type TokenVerifier = (token: string) => Promise<{ uid: string; email?: string; name?: string }>;
+export type TokenVerifier = (token: string) => Promise<{
+  uid: string;
+  email?: string;
+  name?: string;
+  emailVerified?: boolean;
+}>;
 
 let customTokenVerifier: TokenVerifier | null = null;
 
 export function setCustomTokenVerifier(verifier: TokenVerifier | null): void {
   customTokenVerifier = verifier;
+}
+
+/** Removes the sign-in identity itself. Already-deleted identities are not an error. */
+export async function deleteIdentity(firebaseUid: string): Promise<void> {
+  if (customTokenVerifier || !config.firebase.privateKey || !isFirebaseInitialized()) return;
+  try {
+    await getAuth().deleteUser(firebaseUid);
+  } catch (err: any) {
+    if (err?.code !== 'auth/user-not-found') throw err;
+  }
 }
 
 /**
@@ -94,6 +112,7 @@ export async function requireAuth(
   let firebaseUid = '';
   let email = '';
   let name = '';
+  let emailVerified = false;
 
   // 1. Verify identity
   try {
@@ -103,6 +122,7 @@ export async function requireAuth(
       firebaseUid = verified.uid;
       email = verified.email || '';
       name = verified.name || 'User';
+      emailVerified = verified.emailVerified === true;
     } else if (token === 'mock-token') {
       // Strictly isolated dev-only mock token: never permitted in production
       if (!config.allowDevMockAuth) {
@@ -114,12 +134,14 @@ export async function requireAuth(
       }
       firebaseUid = 'mock_user_123';
       email = 'student@reportbd.org';
-      name = 'Md. Sabbir Hossen';
+      name = 'Demo Student';
+      emailVerified = true;
     } else if (isFirebaseInitialized()) {
       // Standard cryptographic verification via Firebase Admin SDK
       const decodedToken = await getAuth().verifyIdToken(token);
       firebaseUid = decodedToken.uid;
       email = decodedToken.email || '';
+      emailVerified = decodedToken.email_verified === true;
       name = (decodedToken as any).name || decodedToken.email?.split('@')[0] || 'User';
     } else {
       // Firebase not configured
@@ -147,21 +169,27 @@ export async function requireAuth(
     const now = new Date().toISOString();
 
     if (!userRecord) {
-      const insertResult = await db.collection('users').insertOne({
-        firebaseUid,
-        email,
-        name,
-        status: 'active',
-        createdAt: now,
-        updatedAt: now,
-      });
-      userRecord = {
-        _id: insertResult.insertedId,
-        firebaseUid,
-        email,
-        name,
-        status: 'active',
-      };
+      // A deleted account's ID token stays valid for up to an hour. Ask Firebase
+      // before creating a record, so that a stale tab cannot resurrect the account.
+      if (!customTokenVerifier && token !== 'mock-token' && config.firebase.privateKey) {
+        try {
+          await getAuth().verifyIdToken(token, true);
+        } catch {
+          res.status(401).json({ code: 'INVALID_TOKEN', message: 'This session is no longer valid. Please sign in again.' });
+          return;
+        }
+      }
+
+      try {
+        const newUser = { firebaseUid, email: email.toLowerCase(), name, status: 'active', createdAt: now, updatedAt: now };
+        const insertResult = await db.collection('users').insertOne(newUser);
+        userRecord = { ...newUser, _id: insertResult.insertedId };
+      } catch (insertErr: any) {
+        // Two first requests can arrive together; the unique index lets one win
+        if (insertErr?.code !== 11000) throw insertErr;
+        userRecord = await db.collection('users').findOne({ firebaseUid });
+        if (!userRecord) throw insertErr;
+      }
     }
 
     // Enforce account status: Reject suspended or disabled accounts
@@ -180,51 +208,31 @@ export async function requireAuth(
       status: 'active',
     });
 
-    if (!membership) {
-      const adminEmails = [
-        'mshossen724@gmail.com',
-        'sabb1rhossen@gmail.com',
-        'admin@bps-report.org',
-        'admin@reportbd.org',
-      ];
-      const normalizedEmail = (userRecord.email || email || '').toLowerCase();
-      const isSystemAdmin = adminEmails.includes(normalizedEmail) || normalizedEmail.startsWith('admin@');
-
-      if (isSystemAdmin) {
-        const adminMembership = {
-          _id: new ObjectId(),
-          userId,
-          orgId: 'org_default',
-          roles: ['student', 'supervisor', 'org_admin', 'platform_admin'] as SystemRole[],
-          status: 'active',
-          createdAt: now,
-          updatedAt: now,
-        };
-        await db.collection('memberships').insertOne(adminMembership);
-        membership = adminMembership;
-      } else if (token === 'mock-token' && config.allowDevMockAuth) {
-        const mockMembership = {
-          _id: new ObjectId(),
-          userId,
-          orgId: 'org_default',
-          roles: ['student'] as SystemRole[],
-          status: 'active',
-          createdAt: now,
-          updatedAt: now,
-        };
-        await db.collection('memberships').insertOne(mockMembership);
-        membership = mockMembership;
-      }
+    // Roles come only from invitations, an organization admin, or the
+    // `admin:grant` script. Never derive them from an email address.
+    if (!membership && token === 'mock-token' && config.allowDevMockAuth) {
+      const mockMembership = {
+        _id: new ObjectId(),
+        userId,
+        orgId: 'org_default',
+        roles: ['student'] as SystemRole[],
+        status: 'active',
+        createdAt: now,
+        updatedAt: now,
+      };
+      await db.collection('memberships').insertOne(mockMembership);
+      membership = mockMembership;
     }
 
     const roles: SystemRole[] = membership && Array.isArray(membership.roles) ? membership.roles : [];
     const orgId = membership?.orgId || undefined;
     const permissions = getEffectivePermissions(roles);
 
+    req.emailVerified = emailVerified;
     req.user = {
       userId,
       firebaseUid,
-      email: userRecord.email || email,
+      email: email || userRecord.email,
       name: userRecord.name || name,
       orgId,
       roles,
@@ -234,7 +242,7 @@ export async function requireAuth(
 
     next();
   } catch (dbError: any) {
-    console.error('Database error in requireAuth:', dbError);
+    logger.error('auth_database_error', { error: dbError?.message });
     // Explicitly report database failure as a 503 Service Unavailable, NEVER as an auth/token error
     res.status(503).json({
       code: 'DATABASE_UNAVAILABLE',
