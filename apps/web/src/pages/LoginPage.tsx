@@ -8,6 +8,9 @@ import { Field, Notice, PasswordInput } from '../components/ui.js';
 import { safeRedirect, withRedirect } from '../lib/redirect.js';
 import { useSubmit } from '../lib/useSubmit.js';
 
+/** Set by `npm run dev:demo`, whose API has made-up accounts */
+const DEMO = import.meta.env.DEV && import.meta.env.MODE === 'demo';
+
 export const LoginPage: React.FC = () => {
   const { status, loginWithEmail, loginWithGoogle, loginDemo } = useAuth();
   const { t } = useLanguage();
@@ -52,10 +55,17 @@ export const LoginPage: React.FC = () => {
         {t('auth.noAccount')}{' '}
         <Link to={withRedirect('/register', target)} className="link">{t('auth.registerTitle')}</Link>
       </p>
-      {import.meta.env.DEV && (
-        <button type="button" className="btn btn-quiet w-full" disabled={busy} onClick={() => run(loginDemo)}>
-          {t('auth.demoStudent')}
-        </button>
+      {DEMO && (
+        <section className="space-y-3 border-t border-rule pt-5">
+          <h2 className="text-sm font-semibold">{t('auth.demoTitle')}</h2>
+          <div className="flex flex-wrap gap-2">
+            {(['student', 'supervisor', 'org_admin'] as const).map((role) => (
+              <button key={role} type="button" className="btn btn-quiet" disabled={busy} onClick={() => run(() => loginDemo(role))}>
+                {t(`roles.${role}`)}
+              </button>
+            ))}
+          </div>
+        </section>
       )}
     </AuthFrame>
   );

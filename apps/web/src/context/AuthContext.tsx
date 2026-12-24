@@ -35,7 +35,7 @@ interface AuthContextType {
   error: unknown;
   loginWithEmail: (email: string, password: string) => Promise<void>;
   loginWithGoogle: () => Promise<void>;
-  loginDemo: () => Promise<void>;
+  loginDemo: (role: SystemRole) => Promise<void>;
   registerWithEmail: (email: string, password: string, name: string, returnPath: string) => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
   sendVerification: (returnPath: string) => Promise<void>;
@@ -117,8 +117,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         await signInWithPopup(instance, googleProvider);
         await loadUser();
       },
-      loginDemo: async () => {
-        setDevToken('mock-token');
+      loginDemo: async (role) => {
+        setDevToken(`demo-${role}`);
         await loadUser();
       },
       registerWithEmail: async (email, password, name, returnPath) => {

@@ -94,7 +94,7 @@ export const en = {
     noAccount: 'New here?',
     haveAccount: 'Already have an account?',
     backToLogin: 'Back to sign in',
-    demoStudent: 'Use the local demo account',
+    demoTitle: 'Try it with made-up data as',
     privacyNote: 'By continuing you agree to how we handle your data.',
     coverLine: 'A page for every day.',
     coverBody: 'Write down prayer, study and work each day. At the end of the month, see it whole and share it with your supervisor.',

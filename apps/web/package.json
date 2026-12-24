@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "pretest": "npm run build --prefix ../../packages/shared",
-    "test": "tsx --test 'src/tests/**/*.test.ts'"
+    "test": "tsx --test 'src/tests/**/*.test.ts'",
+    "dev:demo": "vite --mode demo"
   },
   "dependencies": {
     "@firebase/app": "^0.16.7",

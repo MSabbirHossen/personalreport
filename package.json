@@ -12,7 +12,8 @@
     "dev:api": "npm run dev -w apps/api",
     "build": "npm run build --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present"
+    "test": "npm run test --workspaces --if-present",
+    "dev:demo": "npm run build -w packages/shared && npx concurrently -k -n web,api -c cyan,green \"npm run dev:demo -w apps/web\" \"npm run dev:demo -w apps/api\""
   },
   "devDependencies": {
     "concurrently": "^9.1.2",

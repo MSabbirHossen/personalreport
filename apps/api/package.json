@@ -15,7 +15,8 @@
     "test": "tsx --test 'src/tests/**/*.test.ts'",
     "test:integration": "tsx --test src/tests/realMongoIntegration.test.ts",
     "typecheck": "tsc --noEmit",
-    "admin:grant": "tsx src/scripts/grantAdmin.ts"
+    "admin:grant": "tsx src/scripts/grantAdmin.ts",
+    "dev:demo": "tsx src/tests/demo/server.ts"
   },
   "dependencies": {
     "@reportbd/shared": "file:../../packages/shared",

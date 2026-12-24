@@ -15,6 +15,15 @@ A personal daily and monthly report book for students, with review by their supe
 | `apps/web` | React and Vite site, Tailwind, translations in `src/i18n/resources` |
 | `docs` | [Deployment](docs/DEPLOYMENT_GUIDE.md), [status](docs/PROJECT_STATUS.md), [security log](docs/SECURITY_FINDINGS.md), [manual test list](docs/BETA_UAT_CHECKLIST.md) |
 
+## Try it without any setup
+
+```bash
+npm install
+npm run dev:demo
+```
+
+Open http://localhost:3000 and choose student, supervisor or administrator under the sign-in form. The data is made up, kept in memory and lost when you stop it. MongoDB and Firebase are not used.
+
 ## Run it locally
 
 You need Node 22 or newer, a MongoDB database and a Firebase project with Email/Password and Google sign-in turned on.
