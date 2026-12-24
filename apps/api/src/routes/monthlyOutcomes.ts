@@ -2,6 +2,7 @@ import { Router, Response } from 'express';
 import { AuthenticatedRequest, requirePermission } from '../middleware/auth.js';
 import { getDb } from '../db/mongo.js';
 import { sendRouteError } from '../lib/http.js';
+import { logger } from '../lib/logger.js';
 import {
   DEFAULT_METRIC_GROUPS,
   calculateMonthlyAggregates,
@@ -314,7 +315,7 @@ monthlyOutcomesRouter.post('/:month/submit', requirePermission(PERMISSIONS.MONTH
         });
       }
     } catch (notifErr) {
-      console.error('Failed to dispatch supervisor notification:', notifErr);
+      logger.error('notification_failed', { reason: String(notifErr) });
     }
 
     // Record audit event

@@ -103,6 +103,24 @@ describe('Access control regressions', () => {
     }
   });
 
+  test('a draft stays private until the student submits it', async () => {
+    const studentId = await addMember('s1@x.example', ['student']);
+    const supervisorId = await addMember('sup@x.example', ['supervisor']);
+    await db.collection('supervisorAssignments').insertOne({ orgId: ORG, studentId, supervisorId, status: 'active' });
+    const add = async (monthKey: string, status: string) =>
+      (await db.collection('monthlyOutcomes').insertOne({ orgId: ORG, studentId, monthKey, status, reflections: {} })).insertedId.toString();
+    const draft = await add('2026-02', 'draft');
+    const submitted = await add('2026-01', 'submitted');
+
+    const list = await call(`/supervisor/students/${studentId}/reports`, 'sup@x.example');
+    assert.equal(list.body.studentName, 's1');
+    assert.deepEqual(list.body.reports.map((r: any) => r.id), [submitted]);
+    const queue = await call('/supervisor/queue?status=all', 'sup@x.example');
+    assert.deepEqual(queue.body.queue.map((r: any) => r.id), [submitted]);
+    assert.equal((await call(`/supervisor/reports/${draft}`, 'sup@x.example')).status, 404);
+    assert.equal((await call(`/supervisor/reports/${submitted}`, 'sup@x.example')).status, 200);
+  });
+
   test('each rate limiter keeps its own count', async () => {
     clearRateLimits();
     const run = async (limiter: any) => {

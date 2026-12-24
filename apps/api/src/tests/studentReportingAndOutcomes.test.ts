@@ -130,6 +130,10 @@ class MockCollection {
           if (!inList.includes(docVal)) return false;
           continue;
         }
+        if (query[key].$ne !== undefined) {
+          if (doc[key] === query[key].$ne) return false;
+          continue;
+        }
         if (query[key].$regex) {
           const regex = new RegExp(query[key].$regex);
           if (!regex.test(doc[key])) return false;

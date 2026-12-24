@@ -3,6 +3,7 @@ import { ObjectId } from 'mongodb';
 import { AuthenticatedRequest, requirePermission, requireAnyPermission } from '../middleware/auth.js';
 import { getDb } from '../db/mongo.js';
 import { sendRouteError } from '../lib/http.js';
+import { logger } from '../lib/logger.js';
 import { AdviceQuerySchema, ReplyAdviceInputSchema, PERMISSIONS, hasPermission } from '@reportbd/shared';
 import { createInAppNotification } from '../services/notifications.js';
 import { logAuditEvent } from '../services/audit.js';
@@ -204,7 +205,7 @@ adviceRouter.post('/:id/reply', requirePermission(PERMISSIONS.ADVICE_REPLY), asy
         idempotencyKey: `advice_reply_${id}_${replyItem.id}`,
       });
     } catch (notifErr) {
-      console.error('Failed to dispatch advice reply notification:', notifErr);
+      logger.error('notification_failed', { reason: String(notifErr) });
     }
 
     // Record audit event

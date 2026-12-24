@@ -3,6 +3,7 @@ import { ObjectId } from 'mongodb';
 import { AuthenticatedRequest, requireRole, requirePermission, requireAnyPermission } from '../middleware/auth.js';
 import { getDb } from '../db/mongo.js';
 import { sendRouteError } from '../lib/http.js';
+import { logger } from '../lib/logger.js';
 import {
   ReviewOutcomeInputSchema,
   CreateAdviceInputSchema,
@@ -165,7 +166,8 @@ supervisorRouter.get('/queue', requirePermission(PERMISSIONS.SUPERVISOR_QUEUE_RE
       }
     }
 
-    const filter: any = { orgId: user.orgId! };
+    // Drafts are private to the student until submitted
+    const filter: any = { orgId: user.orgId!, status: { $ne: 'draft' } };
 
     if (!isOrgAdmin) {
       filter.studentId = { $in: studentIds };
@@ -318,12 +320,18 @@ supervisorRouter.get('/students/:studentId/reports', requirePermission(PERMISSIO
       .find({
         orgId: user.orgId,
         studentId: studentId,
+        status: { $ne: 'draft' },
       })
       .sort({ monthKey: -1 })
       .toArray();
 
+    const student = ObjectId.isValid(studentId)
+      ? await db.collection('users').findOne({ _id: new ObjectId(studentId) })
+      : null;
+
     res.json({
       studentId,
+      studentName: student?.name || 'Unknown',
       reports: reports.map((r: any) => ({
         id: r._id.toString(),
         monthKey: r.monthKey,
@@ -364,7 +372,7 @@ supervisorRouter.get('/reports/:outcomeId', requirePermission(PERMISSIONS.SUPERV
       orgId: user.orgId,
     });
 
-    if (!outcome) {
+    if (!outcome || outcome.status === 'draft') {
       res.status(404).json({ code: 'NOT_FOUND', message: 'Monthly report not found.' });
       return;
     }
@@ -614,7 +622,7 @@ supervisorRouter.post('/reviews/:outcomeId', sensitiveOpsLimiter, requirePermiss
         idempotencyKey: `outcome_${outcomeId}_${notifType}_${updatedRevision}`,
       });
     } catch (notifErr) {
-      console.error('Failed to dispatch student review notification:', notifErr);
+      logger.error('notification_failed', { reason: String(notifErr) });
     }
 
     // Record audit event
@@ -716,7 +724,7 @@ supervisorRouter.post('/advice', requirePermission(PERMISSIONS.SUPERVISOR_ADVICE
         idempotencyKey: `advice_${adviceId}`,
       });
     } catch (notifErr) {
-      console.error('Failed to dispatch advice notification:', notifErr);
+      logger.error('notification_failed', { reason: String(notifErr) });
     }
 
     // Record audit event
