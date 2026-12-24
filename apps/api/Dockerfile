@@ -1,56 +1,35 @@
+# Build from the repository root: docker build -f apps/api/Dockerfile -t bps-report-api .
 FROM node:22-alpine AS builder
-
 WORKDIR /app
 
-# Copy monorepo dependency manifests
 COPY package.json package-lock.json ./
 COPY packages/shared/package.json ./packages/shared/
 COPY apps/api/package.json ./apps/api/
-
-# Clean install all dependencies
 RUN npm ci
 
-# Copy configuration and source files
 COPY tsconfig.base.json ./
 COPY packages/shared/ ./packages/shared/
 COPY apps/api/ ./apps/api/
-
-# Build shared package and API server
-RUN npm run build -w packages/shared
+# The API build also builds the shared package it depends on
 RUN npm run build -w apps/api
+RUN npm prune --omit=dev && mkdir -p apps/api/node_modules packages/shared/node_modules
 
-# Prune development dependencies
-RUN npm prune --production
-
-# --- Production Runtime Image ---
 FROM node:22-alpine AS runner
-
 WORKDIR /app
+ENV NODE_ENV=production PORT=4000
 
-ENV NODE_ENV=production
-ENV PORT=4000
+COPY --from=builder /app/package.json ./
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/packages/shared/package.json ./packages/shared/
+COPY --from=builder /app/packages/shared/dist ./packages/shared/dist
+COPY --from=builder /app/packages/shared/node_modules ./packages/shared/node_modules
+COPY --from=builder /app/apps/api/package.json ./apps/api/
+COPY --from=builder /app/apps/api/dist ./apps/api/dist
+COPY --from=builder /app/apps/api/node_modules ./apps/api/node_modules
 
-# Install curl for container healthcheck
-RUN apk add --no-cache curl
-
-# Run as non-root user for security hardening
+# Files stay owned by root, so the running process cannot change its own code
 USER node
-
-# Copy production artifacts and pruned node_modules from builder stage
-COPY --from=builder --chown=node:node /app/package.json ./
-COPY --from=builder --chown=node:node /app/packages/shared/package.json ./packages/shared/
-COPY --from=builder --chown=node:node /app/packages/shared/dist ./packages/shared/dist
-COPY --from=builder --chown=node:node /app/apps/api/package.json ./apps/api/
-COPY --from=builder --chown=node:node /app/apps/api/dist ./apps/api/dist
-COPY --from=builder --chown=node:node /app/apps/api/node_modules ./apps/api/node_modules
-COPY --from=builder --chown=node:node /app/node_modules ./node_modules
-
-# Ensure shared package resolves dependencies from workspace node_modules
-RUN ln -s /app/apps/api/node_modules /app/packages/shared/node_modules
-
 EXPOSE 4000
-
-HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-  CMD curl -f http://localhost:4000/health || exit 1
-
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:'+process.env.PORT+'/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
 CMD ["node", "apps/api/dist/index.js"]
