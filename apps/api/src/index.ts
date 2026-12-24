@@ -1,6 +1,7 @@
 import { Server } from 'node:http';
 import { app } from './app.js';
 import { config } from './config/index.js';
+import { logger } from './lib/logger.js';
 import { connectToDatabase, closeDatabase } from './db/mongo.js';
 
 let server: Server | null = null;
@@ -10,11 +11,11 @@ async function gracefulShutdown(signal: string) {
   if (isShuttingDown) return;
   isShuttingDown = true;
 
-  console.log(`\n🛑 Received ${signal}. Starting graceful shutdown...`);
+  logger.info('shutdown_started', { signal });
 
   // Force exit after 10s timeout to prevent zombie processes
   const forceExitTimeout = setTimeout(() => {
-    console.error('⚠️ Graceful shutdown timed out after 10s. Forcing exit.');
+    logger.error('shutdown_timed_out');
     process.exit(1);
   }, 10000);
   if (forceExitTimeout.unref) {
@@ -26,17 +27,15 @@ async function gracefulShutdown(signal: string) {
       await new Promise<void>((resolve, reject) => {
         server!.close((err) => (err ? reject(err) : resolve()));
       });
-      console.log('✅ HTTP server closed to new connections.');
     }
 
     await closeDatabase();
-    console.log('✅ MongoDB connection pool closed cleanly.');
 
     clearTimeout(forceExitTimeout);
-    console.log('👋 BPS_Report API shutdown complete.');
+    logger.info('shutdown_complete');
     process.exit(0);
   } catch (error) {
-    console.error('❌ Error during graceful shutdown:', error);
+    logger.error('shutdown_failed', { error: (error as Error)?.message });
     process.exit(1);
   }
 }
@@ -45,11 +44,11 @@ process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
 process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 
 process.on('unhandledRejection', (reason: any) => {
-  console.error('⚠️ Unhandled Promise Rejection:', reason?.message || reason);
+  logger.error('unhandled_rejection', { error: reason?.message || String(reason), stack: reason?.stack });
 });
 
 process.on('uncaughtException', (error: Error) => {
-  console.error('💥 Uncaught Exception:', error.message);
+  logger.error('uncaught_exception', { error: error.message, stack: error.stack });
   gracefulShutdown('uncaughtException');
 });
 
@@ -57,22 +56,19 @@ async function startServer() {
   try {
     // In production, database readiness is required at startup
     if (config.isProduction) {
-      console.log('🔄 Connecting to MongoDB database...');
       await connectToDatabase();
     } else {
       // In development/test, attempt connection non-blockingly
       connectToDatabase().catch((err) => {
-        console.warn('⚠️ MongoDB connection deferred or not ready:', err.message);
+        logger.warn('database_not_ready', { error: err.message });
       });
     }
 
     server = app.listen(config.port, () => {
-      console.log(`🚀 BPS_Report API server running on http://localhost:${config.port}`);
-      console.log(`📡 Health endpoint: http://localhost:${config.port}/health`);
-      console.log(`📡 Readiness endpoint: http://localhost:${config.port}/health/ready`);
+      logger.info('listening', { port: config.port });
     });
   } catch (error) {
-    console.error('Fatal error starting server:', error);
+    logger.error('startup_failed', { error: (error as Error)?.message });
     process.exit(1);
   }
 }

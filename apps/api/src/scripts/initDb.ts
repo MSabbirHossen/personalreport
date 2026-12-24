@@ -15,6 +15,7 @@ export async function initializeDatabase() {
     console.log('📌 Creating memberships indexes...');
     await db.collection('memberships').createIndex({ orgId: 1, userId: 1 }, { unique: true });
     await db.collection('memberships').createIndex({ orgId: 1, roles: 1 });
+    await db.collection('memberships').createIndex({ userId: 1, status: 1 });
 
     // 3. Daily reports indexes
     console.log('📌 Creating dailyReports indexes...');
@@ -23,6 +24,8 @@ export async function initializeDatabase() {
       { unique: true }
     );
     await db.collection('dailyReports').createIndex({ orgId: 1, studentId: 1, dateKey: -1 });
+
+    await db.collection('dailyReportRevisions').createIndex({ orgId: 1, studentId: 1, dateKey: 1, timestamp: -1 });
 
     // 4. Monthly plans indexes
     console.log('📌 Creating monthlyPlans indexes...');
@@ -38,6 +41,8 @@ export async function initializeDatabase() {
       { unique: true }
     );
 
+    await db.collection('monthlyOutcomes').createIndex({ orgId: 1, status: 1, submittedAt: -1 });
+
     // 6. Supervisor assignments indexes
     console.log('📌 Creating supervisorAssignments indexes...');
     await db.collection('supervisorAssignments').createIndex({
@@ -50,6 +55,15 @@ export async function initializeDatabase() {
       studentId: 1,
       status: 1,
     });
+
+    // One active assignment per student-supervisor pair
+    await db.collection('supervisorAssignments').createIndex(
+      { orgId: 1, studentId: 1, supervisorId: 1 },
+      { unique: true, partialFilterExpression: { status: 'active' } }
+    );
+
+    // Shared rate-limit counters remove themselves once their window has passed
+    await db.collection('rateLimits').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 60 });
 
     // 7. Advice indexes
     console.log('📌 Creating advice indexes...');

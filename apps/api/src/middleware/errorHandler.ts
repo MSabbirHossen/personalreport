@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { ZodError } from 'zod/v3';
 import { config } from '../config/index.js';
+import { logger } from '../lib/logger.js';
 
 export function errorHandler(
   err: any,
@@ -42,6 +43,10 @@ export function errorHandler(
   // 4. General application & internal server errors
   const statusCode = err.status || err.statusCode || 500;
   const is5xx = statusCode >= 500;
+
+  if (is5xx) {
+    logger.error('unhandled_error', { requestId: res.getHeader('X-Request-Id'), error: err.message, stack: err.stack });
+  }
 
   res.status(statusCode).json({
     code: err.code || (is5xx ? 'INTERNAL_SERVER_ERROR' : 'BAD_REQUEST'),
