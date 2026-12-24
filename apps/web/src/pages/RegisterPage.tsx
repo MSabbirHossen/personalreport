@@ -3,7 +3,7 @@ import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.js';
 import { useLanguage } from '../context/LanguageContext.js';
 import { AuthFrame } from '../components/layout/AuthFrame.js';
-import { GoogleButton, OrDivider } from '../components/auth/GoogleButton.js';
+import { GoogleSignIn } from '../components/auth/GoogleButton.js';
 import { Field, Notice, PasswordInput } from '../components/ui.js';
 import { safeRedirect, withRedirect } from '../lib/redirect.js';
 import { useSubmit } from '../lib/useSubmit.js';
@@ -31,8 +31,7 @@ export const RegisterPage: React.FC = () => {
   return (
     <AuthFrame title={t('auth.registerTitle')} subtitle={t('auth.registerSubtitle')}>
       {error && <Notice tone="alert">{t(error)}</Notice>}
-      <GoogleButton disabled={busy} onClick={() => run(loginWithGoogle)} />
-      <OrDivider />
+      <GoogleSignIn disabled={busy} onClick={() => run(loginWithGoogle)} />
       <form
         className="space-y-4"
         onSubmit={(event) => {

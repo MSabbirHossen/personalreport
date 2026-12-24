@@ -1,0 +1,12 @@
+{
+  "appId": "com.bpsreport.app",
+  "appName": "BPS Report",
+  "webDir": "www",
+  "backgroundColor": "#0b4a39",
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK",
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}

@@ -57,6 +57,9 @@ app.use(
   })
 );
 
+// The phone app (apps/mobile) sends these origins, on iOS and Android
+const APP_ORIGINS = ['capacitor://localhost', 'https://localhost'];
+
 // Strict CORS Policy
 const corsOptions: cors.CorsOptions = {
   origin: (requestOrigin, callback) => {
@@ -70,7 +73,7 @@ const corsOptions: cors.CorsOptions = {
       // In production, reject wildcards and match allowed origins (or localhost if explicitly enabled)
       if (
         config.cors.allowedOrigins.includes(requestOrigin) ||
-        (isLocalhost && (process.env.ALLOW_LOCALHOST_CORS === 'true' || config.cors.allowedOrigins.some(o => o.includes('localhost') || o.includes('127.0.0.1'))))
+        (isLocalhost && (process.env.ALLOW_LOCALHOST_CORS === 'true' || config.cors.allowedOrigins.some(o => !APP_ORIGINS.includes(o) && (o.includes('localhost') || o.includes('127.0.0.1')))))
       ) {
         return callback(null, true);
       }
@@ -79,7 +82,7 @@ const corsOptions: cors.CorsOptions = {
 
     // In local development, permit configured origins or localhost/127.0.0.1
     const isLocalhost = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(requestOrigin);
-    if (config.cors.isWildcardAllowed || isLocalhost || config.cors.allowedOrigins.includes(requestOrigin)) {
+    if (config.cors.isWildcardAllowed || isLocalhost || APP_ORIGINS.includes(requestOrigin) || config.cors.allowedOrigins.includes(requestOrigin)) {
       return callback(null, true);
     }
 

@@ -1,7 +1,8 @@
 import React from 'react';
 import { useLanguage } from '../../context/LanguageContext.js';
+import { IS_APP } from '../../lib/platform.js';
 
-export const GoogleButton: React.FC<{ onClick: () => void; disabled?: boolean }> = ({ onClick, disabled }) => {
+const GoogleButton: React.FC<{ onClick: () => void; disabled?: boolean }> = ({ onClick, disabled }) => {
   const { t } = useLanguage();
   return (
     <button type="button" onClick={onClick} disabled={disabled} className="btn btn-quiet w-full">
@@ -16,7 +17,7 @@ export const GoogleButton: React.FC<{ onClick: () => void; disabled?: boolean }>
   );
 };
 
-export const OrDivider: React.FC = () => {
+const OrDivider: React.FC = () => {
   const { t } = useLanguage();
   return (
     <div className="flex items-center gap-3 text-sm text-ink-soft">
@@ -26,3 +27,12 @@ export const OrDivider: React.FC = () => {
     </div>
   );
 };
+
+/** Google refuses to sign people in inside an app's own web view, so the phone app offers email only. */
+export const GoogleSignIn: React.FC<{ onClick: () => void; disabled?: boolean }> = (props) =>
+  IS_APP ? null : (
+    <>
+      <GoogleButton {...props} />
+      <OrDivider />
+    </>
+  );

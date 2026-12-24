@@ -90,6 +90,7 @@ export const en = {
     resetting: 'Sending…',
     resetEmailSent: 'If an account uses this email, a reset link is on its way. Check your spam folder too.',
     googleLogin: 'Continue with Google',
+    googleInApp: 'If you joined with Google, choose “Forgot your password?” once to set a password for this app.',
     or: 'or',
     noAccount: 'New here?',
     haveAccount: 'Already have an account?',

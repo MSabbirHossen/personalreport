@@ -10,9 +10,11 @@ Sign-in, invitations, daily reports, monthly plans, monthly reports, review, adv
 
 - Automated tests cover the calculations, API rules, permissions and translations.
 - Screens were opened in a browser with made-up data at phone, tablet and desktop widths.
+- The iPhone and Android apps were run in a simulator and an emulator (Android 17) with made-up data: sign-in, saving, printing, data download and invitations.
 
 ## Not checked yet
 
+- The phone app on a real phone and against the live API
 - Real Google and email sign-in against a production Firebase project
 - The container image and the Vercel deployment themselves
 - Printing on paper, and screen readers
@@ -23,4 +25,5 @@ Sign-in, invitations, daily reports, monthly plans, monthly reports, review, adv
 - Everyone belongs to one organization (`org_default`). The data model allows more, but there is no screen to create or switch between them.
 - Invitations are links that the administrator sends. The app sends no email of its own.
 - Notifications appear only inside the app.
-- There is no offline mode.
+- There is no offline mode, in the phone app either.
+- The phone app signs in by email only, not Google.

@@ -8,6 +8,11 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    /* Zero except under a phone's status bar, in the app or when installed from the browser */
+    --safe-top: env(safe-area-inset-top, 0px);
+  }
+
   html {
     min-width: 320px;
     -webkit-text-size-adjust: 100%;
@@ -15,12 +20,23 @@
 
   body {
     margin: 0;
+    padding: var(--safe-top) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
     background-color: var(--page);
     color: var(--ink);
     font-family: var(--font-ui);
     font-size: var(--text-base);
     line-height: var(--lh-body);
     -webkit-font-smoothing: antialiased;
+  }
+
+  /* Keeps the clock and battery readable while the page scrolls under them */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 40;
+    height: var(--safe-top);
+    background: var(--cover);
   }
 
   /* Room for vowel signs above and below the line */
@@ -160,6 +176,14 @@
     text-decoration-thickness: 2px;
   }
 
+  /* Reaches both edges of a phone held sideways, while its contents stay clear of the camera */
+  .app-bar {
+    margin-right: calc(-1 * env(safe-area-inset-right, 0px));
+    margin-left: calc(-1 * env(safe-area-inset-left, 0px));
+    padding-right: calc(0.75rem + env(safe-area-inset-right, 0px));
+    padding-left: calc(0.75rem + env(safe-area-inset-left, 0px));
+  }
+
   /* Rows on ruled paper */
   .ruled > * + * {
     border-top: 1px solid var(--rule);
@@ -167,8 +191,9 @@
 
   .dialog {
     width: min(30rem, calc(100vw - 2rem));
-    max-height: calc(100dvh - 2rem);
-    margin: auto;
+    max-height: calc(100dvh - 2rem - 2 * var(--safe-top));
+    /* Stays centred inside forms, whose spacing sets margins on everything in them */
+    margin: auto !important;
     padding: 1.5rem;
     border: 1px solid var(--rule);
     border-radius: 10px;
@@ -186,7 +211,7 @@
     height: 100dvh;
     max-height: none;
     margin: 0 0 0 auto;
-    padding: 0;
+    padding: var(--safe-top) 0 env(safe-area-inset-bottom, 0px);
     border: 0;
     background: var(--cover);
     color: var(--cover-ink);
@@ -212,11 +237,14 @@
 @page {
   size: A4 portrait;
   margin: 12mm;
+  /* Android would print the app's background colour in the margins */
+  background: #ffffff;
 }
 
 @page wide {
   size: A4 landscape;
   margin: 8mm;
+  background: #ffffff;
 }
 
 @media print {
@@ -234,7 +262,12 @@
     --font-scale: 0.7;
   }
 
-  .no-print {
+  body {
+    padding: 0;
+  }
+
+  .no-print,
+  body::before {
     display: none !important;
   }
 

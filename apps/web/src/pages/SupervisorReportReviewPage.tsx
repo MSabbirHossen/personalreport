@@ -11,6 +11,7 @@ import { PlanVsActual } from '../components/PlanVsActual.js';
 import { Chip, ErrorState, Field, Loading, Notice, PageHeader } from '../components/ui.js';
 import { errorKey } from '../lib/errors.js';
 import { outcomeStatus } from '../lib/outcomeStatus.js';
+import { printPage } from '../lib/platform.js';
 
 type Action = 'acknowledge' | 'return';
 
@@ -109,7 +110,7 @@ export const SupervisorReportReviewPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <PageHeader title={student.name} subtitle={student.email}>
-        <button type="button" className="btn btn-quiet" onClick={() => window.print()}>
+        <button type="button" className="btn btn-quiet" onClick={printPage}>
           <Printer className="h-5 w-5" aria-hidden />
           {t('common.print')}
         </button>

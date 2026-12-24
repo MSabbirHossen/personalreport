@@ -14,7 +14,7 @@ export const MobileHeader: React.FC = () => {
   const [open, setOpen] = useState(false);
   const unread = useUnreadCount();
   return (
-    <header className="no-print sticky top-0 z-30 flex items-center gap-1 bg-cover px-3 py-1.5 text-cover-ink lg:hidden">
+    <header className="no-print sticky top-[var(--safe-top)] app-bar z-30 flex items-center gap-1 bg-cover py-1.5 text-cover-ink lg:hidden">
       <Link to="/app/home" className="me-auto rounded-md focus-visible:outline-cover-ink">
         <BPSReportLogo size={34} />
       </Link>

@@ -3,9 +3,10 @@ import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.js';
 import { useLanguage } from '../context/LanguageContext.js';
 import { AuthFrame } from '../components/layout/AuthFrame.js';
-import { GoogleButton, OrDivider } from '../components/auth/GoogleButton.js';
+import { GoogleSignIn } from '../components/auth/GoogleButton.js';
 import { Field, Notice, PasswordInput } from '../components/ui.js';
 import { safeRedirect, withRedirect } from '../lib/redirect.js';
+import { IS_APP } from '../lib/platform.js';
 import { useSubmit } from '../lib/useSubmit.js';
 
 /** Set by `npm run dev:demo`, whose API has made-up accounts */
@@ -25,8 +26,7 @@ export const LoginPage: React.FC = () => {
   return (
     <AuthFrame title={t('auth.loginTitle')}>
       {error && <Notice tone="alert">{t(error)}</Notice>}
-      <GoogleButton disabled={busy} onClick={() => run(loginWithGoogle)} />
-      <OrDivider />
+      <GoogleSignIn disabled={busy} onClick={() => run(loginWithGoogle)} />
       <form
         className="space-y-4"
         onSubmit={(event) => {
@@ -51,6 +51,7 @@ export const LoginPage: React.FC = () => {
       <p className="text-sm">
         <Link to="/forgot-password" className="link">{t('auth.forgotPasswordLink')}</Link>
       </p>
+      {IS_APP && <p className="text-sm text-ink-soft">{t('auth.googleInApp')}</p>}
       <p className="border-t border-rule pt-5 text-sm">
         {t('auth.noAccount')}{' '}
         <Link to={withRedirect('/register', target)} className="link">{t('auth.registerTitle')}</Link>

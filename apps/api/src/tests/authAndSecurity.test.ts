@@ -489,4 +489,21 @@ describe('Authentication, Authorization & Security Quality Gates', () => {
     // Reset config
     config.isProduction = false;
   });
+
+  test('Production CORS lets the phone app in only when listed, and no other localhost with it', async () => {
+    const before = config.cors.allowedOrigins;
+    const statusFor = async (origin: string) => (await fetch(`${baseUrl}/health`, { headers: { Origin: origin } })).status;
+    config.isProduction = true;
+    try {
+      config.cors.allowedOrigins = ['https://reportbd.org'];
+      assert.equal(await statusFor('capacitor://localhost'), 403);
+      config.cors.allowedOrigins = ['https://reportbd.org', 'capacitor://localhost', 'https://localhost'];
+      assert.equal(await statusFor('capacitor://localhost'), 200);
+      assert.equal(await statusFor('https://localhost'), 200);
+      assert.equal(await statusFor('http://localhost:5173'), 403);
+    } finally {
+      config.isProduction = false;
+      config.cors.allowedOrigins = before;
+    }
+  });
 });

@@ -20,7 +20,7 @@ The site is static files. The API is a Node 22 server. Both can run on Vercel (`
 | `NODE_ENV` | yes | `production` |
 | `MONGODB_URI` | yes | A localhost address is refused in production |
 | `MONGODB_DB_NAME` | no | Defaults to `reportbd` |
-| `CORS_ORIGIN` | yes | The site's exact address. Separate several with commas. `*` is refused |
+| `CORS_ORIGIN` | yes | The site's exact address. Separate several with commas. `*` is refused. For the phone app also add `capacitor://localhost,https://localhost` |
 | `TRUST_PROXY` | behind a proxy | `true` on Cloud Run, Render, Railway or behind Nginx. On by default on Vercel. If wrong, everyone shares one rate limit |
 | `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` | yes | From a service account key |
 | `PORT` | no | Defaults to `4000` |

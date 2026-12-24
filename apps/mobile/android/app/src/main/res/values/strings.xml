@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">BPS Report</string>
+    <string name="title_activity_main">BPS Report</string>
+    <string name="package_name">com.bpsreport.app</string>
+    <string name="custom_url_scheme">com.bpsreport.app</string>
+</resources>

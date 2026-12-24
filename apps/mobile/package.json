@@ -1,0 +1,25 @@
+{
+  "name": "@reportbd/mobile",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:app": "node scripts/build.mjs",
+    "build:app:demo": "node scripts/build.mjs --demo",
+    "api:demo": "npm run dev:demo -w apps/api --prefix ../..",
+    "open:ios": "cap open ios",
+    "open:android": "cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/ios": "^9.2.1",
+    "@capacitor/share": "^9.0.3",
+    "@capgo/capacitor-printer": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1"
+  }
+}

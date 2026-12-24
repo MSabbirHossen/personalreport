@@ -14,6 +14,11 @@
     "dev:demo": "vite --mode demo"
   },
   "dependencies": {
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/share": "^9.0.3",
+    "@capgo/capacitor-printer": "^9.0.2",
     "@firebase/app": "^0.16.7",
     "@firebase/auth": "^1.13.11",
     "@fontsource-variable/anek-bangla": "^5.3.1",

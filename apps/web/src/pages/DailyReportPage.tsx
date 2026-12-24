@@ -18,6 +18,7 @@ import { ErrorState, Loading, MonthPicker, Notice, PageHeader, Segmented } from 
 import { errorKey } from '../lib/errors.js';
 import { addDays, daysOfMonth, isDateKey, todayKey } from '../lib/dates.js';
 import { ALL_METRICS, GROUPS, isAnswered, SECTION_COUNT, sectionsFilled, Values, metricLabel, unitSuffix } from '../lib/metrics.js';
+import { printPage } from '../lib/platform.js';
 
 const CONFIRMED_ID = 'routine_report_confirmed';
 const MAX_TEXT = 500;
@@ -311,7 +312,7 @@ export const DailyReportPage: React.FC = () => {
           }}
         />
         {view === 'month' && (
-          <button type="button" className="btn btn-quiet" onClick={() => window.print()}>
+          <button type="button" className="btn btn-quiet" onClick={printPage}>
             <Printer className="h-5 w-5" aria-hidden />
             {t('common.print')}
           </button>

@@ -13,6 +13,7 @@ A personal daily and monthly report book for students, with review by their supe
 | `packages/shared` | Report fields, calculations, permissions and input validation used by both sides |
 | `apps/api` | Express API, MongoDB, Firebase token checks |
 | `apps/web` | React and Vite site, Tailwind, translations in `src/i18n/resources` |
+| `apps/mobile` | Android and iPhone app around the same screens ([how to build it](apps/mobile/README.md)) |
 | `docs` | [Deployment](docs/DEPLOYMENT_GUIDE.md), [status](docs/PROJECT_STATUS.md), [security log](docs/SECURITY_FINDINGS.md), [manual test list](docs/BETA_UAT_CHECKLIST.md) |
 
 ## Try it without any setup

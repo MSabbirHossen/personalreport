@@ -32,7 +32,7 @@ export const AppLayout: React.FC = () => {
         ref={main}
         id="main"
         tabIndex={-1}
-        className="mx-auto min-h-dvh w-full min-w-0 max-w-6xl flex-1 px-4 pb-28 pt-6 outline-none sm:px-6 lg:px-10 lg:pb-12 lg:pt-10 print:max-w-none print:p-0"
+        className="mx-auto min-h-dvh w-full min-w-0 max-w-6xl flex-1 px-4 pb-28 pt-6 outline-none sm:px-6 lg:px-10 lg:pb-12 lg:pt-10 print:min-h-0 print:max-w-none print:p-0"
       >
         <Suspense fallback={<Loading />}>
           <Outlet />

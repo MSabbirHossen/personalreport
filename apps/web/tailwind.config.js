@@ -26,6 +26,8 @@ export default {
       },
     },
     extend: {
+      // The part of the screen below a phone's status bar
+      minHeight: { dvh: 'calc(100dvh - var(--safe-top))' },
       fontSize: {
         '2xs': 'var(--text-2xs)',
         xs: 'var(--text-xs)',

@@ -91,6 +91,7 @@ export const ar: TranslationSchema = {
     resetting: 'جارٍ الإرسال…',
     resetEmailSent: 'إذا كان هناك حساب بهذا البريد فسيصلك رابط التعيين. تحقق أيضًا من البريد غير المرغوب.',
     googleLogin: 'المتابعة باستخدام Google',
+    googleInApp: 'إذا سجّلت بحساب Google فاختر «نسيت كلمة المرور؟» مرة واحدة لتعيين كلمة مرور لهذا التطبيق.',
     or: 'أو',
     noAccount: 'مستخدم جديد؟',
     haveAccount: 'لديك حساب بالفعل؟',

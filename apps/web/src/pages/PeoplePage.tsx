@@ -6,6 +6,7 @@ import { api, Member } from '../services/api.js';
 import { useAuth } from '../context/AuthContext.js';
 import { useLanguage } from '../context/LanguageContext.js';
 import { Chip, ConfirmDialog, Dialog, EmptyState, ErrorState, Field, Loading, Notice, PageHeader, Segmented } from '../components/ui.js';
+import { SITE_ORIGIN } from '../lib/platform.js';
 
 const ROLES = ['student', 'supervisor', 'org_admin'];
 const membersQuery = { queryKey: ['organization', 'members'], queryFn: api.getMembers };
@@ -162,7 +163,7 @@ const Invitations: React.FC = () => {
   });
   const revoke = useMutation({ mutationFn: api.revokeInvitation, onSuccess: () => query.refetch() });
   const created = create.data?.invitation;
-  const link = created && `${window.location.origin}/invite/${created.token}`;
+  const link = created && `${SITE_ORIGIN}/invite/${created.token}`;
   const open = (query.data?.invitations ?? []).filter((item) => item.status === 'pending' && item.expiresAt > new Date().toISOString());
 
   return (

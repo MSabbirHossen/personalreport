@@ -11,6 +11,7 @@ import { Chip, ConfirmDialog, ErrorState, Field, Loading, MonthPicker, Notice, P
 import { errorKey } from '../lib/errors.js';
 import { outcomeStatus } from '../lib/outcomeStatus.js';
 import { useMonthParam } from '../lib/useMonthParam.js';
+import { printPage } from '../lib/platform.js';
 
 const REFLECTIONS = [
   ['achievements', 'outcome.achievements'],
@@ -55,7 +56,7 @@ export const MonthlyOutcomePage: React.FC = () => {
     <div className="space-y-6">
       <PageHeader title={t('outcome.title')} subtitle={t('outcome.subtitle')}>
         <MonthPicker month={month} onChange={setMonth} />
-        <button type="button" className="btn btn-quiet" onClick={() => window.print()}>
+        <button type="button" className="btn btn-quiet" onClick={printPage}>
           <Printer className="h-5 w-5" aria-hidden />
           {t('common.print')}
         </button>

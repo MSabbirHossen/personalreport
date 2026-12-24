@@ -3,6 +3,7 @@ import { onAuthStateChanged, reload } from '@firebase/auth';
 import { useQueryClient } from '@tanstack/react-query';
 import type { SystemRole } from '@reportbd/shared';
 import { api, ApiError } from '../services/api.js';
+import { SITE_ORIGIN } from '../lib/platform.js';
 import { getDevToken, setDevToken } from '../services/devSession.js';
 import {
   auth,
@@ -93,7 +94,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const account = requireAuth().currentUser;
       if (!account) throw new ApiError('UNAUTHORIZED');
       try {
-        await sendEmailVerification(account, { url: `${window.location.origin}${returnPath}` });
+        await sendEmailVerification(account, { url: `${SITE_ORIGIN}${returnPath}` });
       } catch (err: any) {
         // The return link only works for domains authorised in Firebase; the plain email always does
         if (!String(err?.code).includes('continue-uri')) throw err;

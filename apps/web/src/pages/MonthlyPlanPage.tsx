@@ -13,6 +13,7 @@ import { addMonths, currentMonthKey } from '../lib/dates.js';
 import { errorKey } from '../lib/errors.js';
 import { GROUPS, plannableMetrics, Values, metricLabel, unitSuffix } from '../lib/metrics.js';
 import { useMonthParam } from '../lib/useMonthParam.js';
+import { printPage } from '../lib/platform.js';
 
 export const MonthlyPlanPage: React.FC = () => {
   const { t, locale, formatMonthKey } = useLanguage();
@@ -64,7 +65,7 @@ export const MonthlyPlanPage: React.FC = () => {
     <div className="space-y-6">
       <PageHeader title={t('plan.title')} subtitle={t('plan.subtitle')}>
         <MonthPicker month={month} max={furthest} onChange={setMonth} />
-        <button type="button" className="btn btn-quiet" onClick={() => window.print()}>
+        <button type="button" className="btn btn-quiet" onClick={printPage}>
           <Printer className="h-5 w-5" aria-hidden />
           {t('common.print')}
         </button>

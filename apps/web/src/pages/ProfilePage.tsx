@@ -7,6 +7,7 @@ import { useLanguage } from '../context/LanguageContext.js';
 import { Preferences } from '../components/Preferences.js';
 import { UnsavedGuard } from '../components/UnsavedGuard.js';
 import { Dialog, ErrorState, Field, Notice, PageHeader } from '../components/ui.js';
+import { saveTextFile } from '../lib/platform.js';
 
 const BLOOD_GROUPS = ['', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 const TEXT_FIELDS = [
@@ -127,12 +128,7 @@ const YourData: React.FC = () => {
   const download = useMutation({
     mutationFn: async () => {
       const data = await api.exportMyData();
-      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = 'bps-report-data.json';
-      link.click();
-      URL.revokeObjectURL(url);
+      await saveTextFile('bps-report-data.json', JSON.stringify(data, null, 2), 'application/json');
     },
   });
   const remove = useMutation({

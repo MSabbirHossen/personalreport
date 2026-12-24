@@ -56,7 +56,7 @@ export const AuthFrame: React.FC<{ title: string; subtitle?: string; children: R
           {subtitle && <p className="mt-1 text-sm text-ink-soft">{subtitle}</p>}
           <div className="mt-6 space-y-5">{children}</div>
         </main>
-        <footer className="flex flex-wrap justify-center gap-x-6 gap-y-2 p-5 text-sm">
+        <footer className="flex flex-wrap justify-center gap-x-6 gap-y-2 p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-sm">
           <Link to="/privacy" className="link">{t('nav.privacy')}</Link>
           <Link to="/developer" className="link">{t('nav.developerInfo')}</Link>
         </footer>
