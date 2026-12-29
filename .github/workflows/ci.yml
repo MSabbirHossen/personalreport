@@ -102,6 +102,11 @@ jobs:
       - name: Run production build
         run: npm run build
 
+      # Vercel cannot require() a package that ships only ES modules, although Node 22 can
+      - name: API loads the way Vercel loads it
+        working-directory: apps/api
+        run: node --no-experimental-require-module -e "import('./dist/app.js').then(() => process.exit(0), (error) => { console.error(error); process.exit(1); })"
+
   api-image:
     name: API container starts
     runs-on: ubuntu-latest
