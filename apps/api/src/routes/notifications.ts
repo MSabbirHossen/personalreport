@@ -2,6 +2,7 @@ import { Router, Response } from 'express';
 import { ObjectId } from 'mongodb';
 import { AuthenticatedRequest, requirePermission } from '../middleware/auth.js';
 import { getDb } from '../db/mongo.js';
+import { sendRouteError } from '../lib/http.js';
 import { PERMISSIONS } from '@reportbd/shared';
 
 export const notificationsRouter = Router();
@@ -46,7 +47,7 @@ notificationsRouter.get('/', requirePermission(PERMISSIONS.NOTIFICATIONS_READ_OW
       unreadCount,
     });
   } catch (err: any) {
-    res.status(500).json({ code: 'FETCH_FAILED', message: err.message });
+    sendRouteError(res, err, 'FETCH_FAILED');
   }
 });
 
@@ -88,7 +89,7 @@ notificationsRouter.patch('/:id/read', requirePermission(PERMISSIONS.NOTIFICATIO
 
     res.json({ success: true, message: 'Notification marked as read.' });
   } catch (err: any) {
-    res.status(500).json({ code: 'UPDATE_FAILED', message: err.message });
+    sendRouteError(res, err, 'UPDATE_FAILED');
   }
 });
 
@@ -120,6 +121,6 @@ notificationsRouter.post('/read-all', requirePermission(PERMISSIONS.NOTIFICATION
       updatedCount: result.modifiedCount,
     });
   } catch (err: any) {
-    res.status(500).json({ code: 'UPDATE_FAILED', message: err.message });
+    sendRouteError(res, err, 'UPDATE_FAILED');
   }
 });

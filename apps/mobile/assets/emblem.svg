@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- An open report book, with the red disc in its dip -->
+  <path d="M9 20H11C16 20 17 23.2 19.5 26.8C22.5 31.2 26 33.6 30.5 34V60C25 56.2 17 54.5 9 54.5A5 5 0 0 1 4 49.5V25A5 5 0 0 1 9 20Z" fill="#fff"/>
+  <path d="M9 20H11C16 20 17 23.2 19.5 26.8C22.5 31.2 26 33.6 30.5 34V60C25 56.2 17 54.5 9 54.5A5 5 0 0 1 4 49.5V25A5 5 0 0 1 9 20Z" fill="#fff" transform="matrix(-1 0 0 1 64 0)"/>
+  <circle cx="32" cy="17" r="13" fill="#f42a41"/>
+</svg>

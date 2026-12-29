@@ -1,6 +1,7 @@
 import { Router, Response } from 'express';
 import { AuthenticatedRequest, requireAuth } from '../middleware/auth.js';
 import { getDb } from '../db/mongo.js';
+import { sendRouteError } from '../lib/http.js';
 import { logAuditEvent } from '../services/audit.js';
 import { authRateLimiter } from '../middleware/rateLimiter.js';
 
@@ -62,7 +63,7 @@ invitationsRouter.get('/:token', async (req, res: Response) => {
       },
     });
   } catch (err: any) {
-    res.status(500).json({ code: 'FETCH_FAILED', message: err.message });
+    sendRouteError(res, err, 'FETCH_FAILED');
   }
 });
 
@@ -100,39 +101,70 @@ invitationsRouter.post('/:token/accept', authRateLimiter, requireAuth, async (re
       return;
     }
 
-    // Create or update active membership
+    // The link alone is not proof of identity: it can be forwarded or leaked.
+    // The signed-in address must be the invited one, and confirmed by its owner.
+    if (user.email.toLowerCase().trim() !== String(invitation.email).toLowerCase().trim()) {
+      res.status(403).json({
+        code: 'INVITATION_EMAIL_MISMATCH',
+        message: 'This invitation was sent to a different email address. Sign in with the invited address.',
+      });
+      return;
+    }
+    if (!req.emailVerified) {
+      res.status(403).json({
+        code: 'EMAIL_NOT_VERIFIED',
+        message: 'Confirm your email address before accepting this invitation.',
+      });
+      return;
+    }
+
+    const existingMembership = await db.collection('memberships').findOne({
+      orgId: invitation.orgId,
+      userId: user.userId,
+    });
+    if (existingMembership && existingMembership.status !== 'active') {
+      res.status(403).json({
+        code: 'MEMBERSHIP_SUSPENDED',
+        message: 'Your membership is suspended. Contact your organization administrator.',
+      });
+      return;
+    }
+
+    // Claim the invitation first: the status filter makes it single-use even
+    // when two requests arrive together.
+    const claim = await db.collection('invitations').updateOne(
+      { _id: invitation._id, status: 'pending' },
+      { $set: { status: 'accepted', acceptedAt: nowIso, acceptedBy: user.userId, updatedAt: nowIso } }
+    );
+    if (claim.matchedCount === 0) {
+      res.status(410).json({ code: 'INVITATION_EXPIRED', message: 'This invitation is no longer active.', status: 'accepted' });
+      return;
+    }
+
+    // Add to the roles the person already holds instead of replacing them
+    const roles = Array.from(new Set([...(existingMembership?.roles || []), assignedRole]));
     const membershipDoc = {
       orgId: invitation.orgId,
       userId: user.userId,
-      roles: [assignedRole],
-      branchId: invitation.branchId || undefined,
-      membershipLevelId: invitation.membershipLevelId || undefined,
+      roles,
+      branchId: invitation.branchId || existingMembership?.branchId || undefined,
+      membershipLevelId: invitation.membershipLevelId || existingMembership?.membershipLevelId || undefined,
       status: 'active',
-      joinedAt: nowIso,
+      joinedAt: existingMembership?.joinedAt || nowIso,
       updatedAt: nowIso,
     };
 
-    await db.collection('memberships').updateOne(
-      { orgId: invitation.orgId, userId: user.userId },
-      {
-        $set: membershipDoc,
-        $setOnInsert: { createdAt: nowIso },
-      },
-      { upsert: true }
-    );
-
-    // Mark invitation as accepted
-    await db.collection('invitations').updateOne(
-      { _id: invitation._id },
-      {
-        $set: {
-          status: 'accepted',
-          acceptedAt: nowIso,
-          acceptedBy: user.userId,
-          updatedAt: nowIso,
-        },
-      }
-    );
+    try {
+      await db.collection('memberships').updateOne(
+        { orgId: invitation.orgId, userId: user.userId },
+        { $set: membershipDoc, $setOnInsert: { createdAt: nowIso } },
+        { upsert: true }
+      );
+    } catch (membershipErr) {
+      // Give the invitation back so the person can retry
+      await db.collection('invitations').updateOne({ _id: invitation._id }, { $set: { status: 'pending', updatedAt: nowIso } });
+      throw membershipErr;
+    }
 
     // Record audit event
     await logAuditEvent(db, {
@@ -156,6 +188,6 @@ invitationsRouter.post('/:token/accept', authRateLimiter, requireAuth, async (re
       membership: membershipDoc,
     });
   } catch (err: any) {
-    res.status(500).json({ code: 'ACCEPT_FAILED', message: err.message });
+    sendRouteError(res, err, 'ACCEPT_FAILED');
   }
 });

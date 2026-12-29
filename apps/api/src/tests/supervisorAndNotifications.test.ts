@@ -80,6 +80,9 @@ class MockCollection {
       if (update.$set) {
         this.docs[index] = { ...this.docs[index], ...update.$set };
       }
+      for (const [k, v] of Object.entries(update.$push || {})) {
+        this.docs[index][k] = [...(this.docs[index][k] || []), v];
+      }
       if (update.$inc) {
         for (const k of Object.keys(update.$inc)) {
           this.docs[index][k] = (this.docs[index][k] || 0) + update.$inc[k];

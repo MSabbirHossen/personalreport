@@ -1,6 +1,7 @@
 import { Router, Response } from 'express';
 import { AuthenticatedRequest, requirePermission } from '../middleware/auth.js';
 import { getDb } from '../db/mongo.js';
+import { sendRouteError } from '../lib/http.js';
 import { SaveMonthlyPlanInputSchema, PERMISSIONS } from '@reportbd/shared';
 import { logAuditEvent } from '../services/audit.js';
 
@@ -45,7 +46,7 @@ monthlyPlansRouter.get('/:month', requirePermission(PERMISSIONS.MONTHLY_PLAN_REA
       updatedAt: plan.updatedAt,
     });
   } catch (err: any) {
-    res.status(500).json({ code: 'FETCH_FAILED', message: err.message });
+    sendRouteError(res, err, 'FETCH_FAILED');
   }
 });
 
@@ -151,7 +152,7 @@ monthlyPlansRouter.put('/:month', requirePermission(PERMISSIONS.MONTHLY_PLAN_WRI
 
     res.json({ success: true, plan: planDoc });
   } catch (err: any) {
-    res.status(400).json({ code: 'SAVE_FAILED', message: err.message });
+    sendRouteError(res, err, 'SAVE_FAILED');
   }
 });
 
@@ -162,6 +163,16 @@ monthlyPlansRouter.post('/:month/share', requirePermission(PERMISSIONS.MONTHLY_P
     const user = req.user!;
     const db = await getDb();
     const now = new Date().toISOString();
+
+    const existing = await db.collection('monthlyPlans').findOne({
+      orgId: user.orgId!,
+      studentId: user.userId,
+      monthKey: month,
+    });
+    if (existing?.status === 'acknowledged') {
+      res.status(400).json({ code: 'PLAN_LOCKED', message: 'This plan has already been acknowledged by your supervisor.' });
+      return;
+    }
 
     const result = await db.collection('monthlyPlans').updateOne(
       { orgId: user.orgId!, studentId: user.userId, monthKey: month },
@@ -194,6 +205,6 @@ monthlyPlansRouter.post('/:month/share', requirePermission(PERMISSIONS.MONTHLY_P
 
     res.json({ success: true, message: 'Plan shared with supervisor' });
   } catch (err: any) {
-    res.status(400).json({ code: 'SHARE_FAILED', message: err.message });
+    sendRouteError(res, err, 'SHARE_FAILED');
   }
 });

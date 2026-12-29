@@ -1,15 +1,19 @@
-import { initializeApp, getApps, FirebaseApp } from 'firebase/app';
+import { initializeApp, getApps, FirebaseApp } from '@firebase/app';
 import {
   getAuth,
+  initializeAuth,
+  indexedDBLocalPersistence,
   GoogleAuthProvider,
   signInWithPopup,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
+  sendEmailVerification,
   sendPasswordResetEmail,
   updateProfile,
   signOut,
   Auth,
-} from 'firebase/auth';
+} from '@firebase/auth';
+import { IS_APP } from '../lib/platform.js';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -28,23 +32,21 @@ let googleProvider: GoogleAuthProvider | null = null;
 if (firebaseConfig.apiKey && firebaseConfig.apiKey !== 'AIzaSy...') {
   try {
     app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
-    auth = getAuth(app);
+    // getAuth also prepares pop-up sign-in, whose hidden frame never loads inside the phone app
+    auth = IS_APP ? initializeAuth(app, { persistence: indexedDBLocalPersistence }) : getAuth(app);
     googleProvider = new GoogleAuthProvider();
   } catch (err) {
-    console.warn('Firebase client initialization skipped or failed:', err);
+    console.error('Firebase could not start:', err);
   }
 }
 
-export const isFirebaseConfigured = Boolean(auth);
-
 export {
-  app,
   auth,
   googleProvider,
-  firebaseConfig,
   signInWithPopup,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
+  sendEmailVerification,
   sendPasswordResetEmail,
   updateProfile,
   signOut,

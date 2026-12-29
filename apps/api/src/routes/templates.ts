@@ -1,3 +1,4 @@
+import { sendRouteError } from '../lib/http.js';
 import { Router, Response } from 'express';
 import { AuthenticatedRequest, requirePermission } from '../middleware/auth.js';
 import { DEFAULT_METRIC_GROUPS, PERMISSIONS } from '@reportbd/shared';
@@ -18,6 +19,6 @@ templatesRouter.get('/current', requirePermission(PERMISSIONS.ORG_TEMPLATES_READ
       },
     });
   } catch (err: any) {
-    res.status(500).json({ code: 'FETCH_FAILED', message: err.message });
+    sendRouteError(res, err, 'FETCH_FAILED');
   }
 });

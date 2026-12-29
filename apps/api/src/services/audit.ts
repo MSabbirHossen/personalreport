@@ -1,3 +1,4 @@
+import { logger } from '../lib/logger.js';
 import { Db } from 'mongodb';
 import { AuditEvent } from '@reportbd/shared';
 
@@ -127,7 +128,7 @@ export async function logAuditEvent(db: Db, params: LogAuditEventParams): Promis
     auditMetrics.totalFailures += 1;
     auditMetrics.lastFailureAt = new Date().toISOString();
     auditMetrics.lastFailureReason = err?.message || 'Unknown database write error';
-    console.error('❌ [AUDIT_LOG_FAILURE] Failed to record audit event:', {
+    logger.error('audit_write_failed', {
       action: params.action,
       entityType: params.entityType,
       entityId: params.entityId,

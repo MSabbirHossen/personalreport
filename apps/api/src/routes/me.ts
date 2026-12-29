@@ -1,7 +1,10 @@
 import { Router, Response } from 'express';
 import { ObjectId } from 'mongodb';
-import { AuthenticatedRequest } from '../middleware/auth.js';
+import { AuthenticatedRequest, deleteIdentity } from '../middleware/auth.js';
 import { getDb } from '../db/mongo.js';
+import { sendRouteError } from '../lib/http.js';
+import { logAuditEvent } from '../services/audit.js';
+import { sensitiveOpsLimiter } from '../middleware/rateLimiter.js';
 import { UpdateProfileInputSchema } from '@reportbd/shared';
 
 export const meRouter = Router();
@@ -30,10 +33,11 @@ meRouter.get('/', async (req: AuthenticatedRequest, res: Response) => {
         roles: user.roles,
         permissions: user.permissions || [],
         orgId: user.orgId,
+        emailVerified: Boolean(req.emailVerified),
       },
     });
   } catch (err) {
-    res.status(500).json({ code: 'SERVER_ERROR', message: 'Failed to fetch user profile' });
+    sendRouteError(res, err, 'SERVER_ERROR');
   }
 });
 
@@ -77,7 +81,7 @@ meRouter.get('/memberships', async (req: AuthenticatedRequest, res: Response) =>
       })),
     });
   } catch (err: any) {
-    res.status(500).json({ code: 'FETCH_FAILED', message: err.message });
+    sendRouteError(res, err, 'FETCH_FAILED');
   }
 });
 
@@ -102,6 +106,99 @@ meRouter.patch('/', async (req: AuthenticatedRequest, res: Response) => {
 
     res.json({ success: true, message: 'Profile updated successfully' });
   } catch (err: any) {
-    res.status(400).json({ code: 'UPDATE_FAILED', message: err.message });
+    sendRouteError(res, err, 'UPDATE_FAILED');
+  }
+});
+
+// GET /api/v1/me/export — Everything stored about the signed-in person
+meRouter.get('/export', sensitiveOpsLimiter, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { userId } = req.user!;
+    const db = await getDb();
+    const mine = (name: string, field = 'studentId') => db.collection(name).find({ [field]: userId }).toArray();
+
+    const [profile, memberships, dailyReports, dailyReportRevisions, monthlyPlans, monthlyOutcomes, advice, notifications] =
+      await Promise.all([
+        db.collection('users').findOne({ _id: new ObjectId(userId) }),
+        mine('memberships', 'userId'),
+        mine('dailyReports'),
+        mine('dailyReportRevisions'),
+        mine('monthlyPlans'),
+        mine('monthlyOutcomes'),
+        mine('advice'),
+        mine('notifications', 'recipientId'),
+      ]);
+
+    res.setHeader('Content-Disposition', 'attachment; filename="bps-report-data.json"');
+    res.json({
+      exportedAt: new Date().toISOString(),
+      profile,
+      memberships,
+      dailyReports,
+      dailyReportRevisions,
+      monthlyPlans,
+      monthlyOutcomes,
+      advice,
+      notifications,
+    });
+  } catch (err: any) {
+    sendRouteError(res, err, 'EXPORT_FAILED');
+  }
+});
+
+// DELETE /api/v1/me — Permanently delete the signed-in person's account and reports
+meRouter.delete('/', sensitiveOpsLimiter, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const user = req.user!;
+    if (req.body?.confirm !== 'DELETE') {
+      res.status(400).json({ code: 'CONFIRMATION_REQUIRED', message: 'Send confirm: "DELETE" to delete this account.' });
+      return;
+    }
+    const db = await getDb();
+
+    // An organization must never be left without anyone who can manage it
+    const adminRoles = ['org_admin', 'platform_admin'];
+    const memberships = await db.collection('memberships').find({ userId: user.userId, status: 'active' }).toArray();
+    for (const membership of memberships) {
+      if (!(membership.roles || []).some((r: string) => adminRoles.includes(r))) continue;
+      const members = await db.collection('memberships').find({ orgId: membership.orgId, status: 'active' }).toArray();
+      const hasOtherAdmin = members.some(
+        (m: any) => m.userId !== user.userId && (m.roles || []).some((r: string) => adminRoles.includes(r))
+      );
+      if (!hasOtherAdmin) {
+        res.status(409).json({
+          code: 'LAST_ADMIN',
+          message: 'You are the only administrator. Make someone else an administrator before deleting your account.',
+        });
+        return;
+      }
+    }
+
+    // Reports first and the user record last, so a failure part-way can be retried
+    for (const name of ['dailyReports', 'dailyReportRevisions', 'monthlyPlans', 'monthlyOutcomes', 'advice']) {
+      await db.collection(name).deleteMany({ studentId: user.userId });
+    }
+    await db.collection('notifications').deleteMany({ recipientId: user.userId });
+    await db.collection('supervisorAssignments').deleteMany({ studentId: user.userId });
+    await db.collection('supervisorAssignments').deleteMany({ supervisorId: user.userId });
+    await db.collection('invitations').deleteMany({ email: user.email.toLowerCase() });
+    // Advice given to other people belongs to them, but no longer carries this name
+    await db.collection('advice').updateMany({ authorId: user.userId }, { $set: { authorName: 'Deleted user' } });
+    await db.collection('memberships').deleteMany({ userId: user.userId });
+    await deleteIdentity(user.firebaseUid);
+    await db.collection('users').deleteOne({ _id: new ObjectId(user.userId) });
+
+    await logAuditEvent(db, {
+      orgId: user.orgId || 'none',
+      actorId: user.userId,
+      actorRole: user.roles[0],
+      action: 'account.deleted',
+      entityType: 'user',
+      entityId: user.userId,
+    });
+
+    res.json({ success: true });
+  } catch (err: any) {
+    sendRouteError(res, err, 'ACCOUNT_DELETION_FAILED');
   }
 });

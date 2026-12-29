@@ -15,6 +15,7 @@ export const config = {
   port: parseInt(process.env.PORT || '4000', 10),
   nodeEnv,
   isProduction,
+  isServerless: Boolean(process.env.VERCEL),
   mongodbUri: process.env.MONGODB_URI || 'mongodb://localhost:27017/reportbd',
   databaseName: process.env.MONGODB_DB_NAME || 'reportbd',
   cors: {
@@ -31,7 +32,8 @@ export const config = {
   // Isolated development/test mock auth: STRICTLY forbidden in production
   allowDevMockAuth: !isProduction && process.env.ALLOW_DEV_MOCK_AUTH === 'true',
   // Trusted reverse proxy configuration (e.g. Nginx, Cloudflare, AWS ALB)
-  trustProxy: process.env.TRUST_PROXY === 'true',
+  // Vercel always terminates requests at its own proxy
+  trustProxy: process.env.TRUST_PROXY === 'true' || Boolean(process.env.VERCEL),
 };
 
 export function validateStartupConfig(): { valid: boolean; errors: string[] } {

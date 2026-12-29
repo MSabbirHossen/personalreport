@@ -12,10 +12,9 @@ import {
 import {
   canAccessNavigationItem,
   getVisibleNavigationGroups,
-  getVisibleQuickLinks,
   getVisibleMobileNavItems,
   NAVIGATION_ITEMS,
-  QUICK_LINKS,
+  openItemIndex,
 } from '../config/navigation.js';
 
 describe('Project-Wide RBAC Navigation & Access Control Quality Gates', () => {
@@ -126,6 +125,7 @@ describe('Project-Wide RBAC Navigation & Access Control Quality Gates', () => {
     const adminGroup = groups.find((g) => g.id === 'admin')!;
     const itemIds = adminGroup.items.map((i) => i.id);
     assert.ok(itemIds.includes('nav-audit-log'), 'Org admin must see audit log item');
+    assert.ok(itemIds.includes('nav-people'), 'Org admin must see member management');
   });
 
   test('getVisibleNavigationGroups for dual role student+supervisor: sees BOTH groups seamlessly', () => {
@@ -137,36 +137,7 @@ describe('Project-Wide RBAC Navigation & Access Control Quality Gates', () => {
     assert.ok(!groupIds.includes('admin'), 'Dual role without admin role must NOT see admin group');
   });
 
-  // ==================== 4. Role-Based Quick Links ====================
-  test('getVisibleQuickLinks for student: returns student shortcuts only', () => {
-    const quickLinks = getVisibleQuickLinks(['student']);
-    const qlIds = quickLinks.map((ql) => ql.id);
-
-    assert.ok(qlIds.includes('ql-daily-report'), 'Student should have daily report quick link');
-    assert.ok(qlIds.includes('ql-monthly-plan'), 'Student should have monthly plan quick link');
-    assert.ok(qlIds.includes('ql-monthly-outcome'), 'Student should have monthly outcome quick link');
-    assert.ok(!qlIds.includes('ql-supervisor-queue'), 'Student must NOT have supervisor queue quick link');
-    assert.ok(!qlIds.includes('ql-audit-log'), 'Student must NOT have audit log quick link');
-  });
-
-  test('getVisibleQuickLinks for supervisor: returns supervisor queue and dashboard', () => {
-    const quickLinks = getVisibleQuickLinks(['supervisor']);
-    const qlIds = quickLinks.map((ql) => ql.id);
-
-    assert.ok(qlIds.includes('ql-supervisor-queue'), 'Supervisor must have queue quick link');
-    assert.ok(qlIds.includes('ql-supervisor-dashboard'), 'Supervisor must have dashboard quick link');
-    assert.ok(!qlIds.includes('ql-daily-report'), 'Pure supervisor must NOT have daily report quick link');
-    assert.ok(!qlIds.includes('ql-audit-log'), 'Supervisor must NOT have audit log quick link');
-  });
-
-  test('getVisibleQuickLinks for org_admin: includes audit log quick link', () => {
-    const quickLinks = getVisibleQuickLinks(['org_admin']);
-    const qlIds = quickLinks.map((ql) => ql.id);
-
-    assert.ok(qlIds.includes('ql-audit-log'), 'Org admin must have audit log quick link');
-  });
-
-  // ==================== 5. Mobile Bottom Navigation ====================
+  // ==================== 4. Mobile Bottom Navigation ====================
   test('getVisibleMobileNavItems respects role priorities and caps at 5 items', () => {
     const studentMobile = getVisibleMobileNavItems(['student']);
     assert.ok(studentMobile.length <= 5);
@@ -178,5 +149,17 @@ describe('Project-Wide RBAC Navigation & Access Control Quality Gates', () => {
     const supervisorMobileIds = supervisorMobile.map((m) => m.id);
     assert.ok(supervisorMobileIds.includes('nav-supervisor-dashboard'));
     assert.ok(!supervisorMobileIds.includes('nav-daily-report'));
+  });
+
+  test('openItemIndex finds the tab of a page, of a page below it, or none', () => {
+    const openId = (roles: SystemRole[], path: string) => {
+      const items = getVisibleMobileNavItems(roles);
+      return items[openItemIndex(items, path)]?.id;
+    };
+    assert.equal(openId(['student'], '/app/reports/monthly-plan'), 'nav-monthly-plan');
+    assert.equal(openId(['supervisor'], '/supervisor/reports/123'), 'nav-supervisor-dashboard');
+    assert.equal(openId(['supervisor'], '/supervisor/students/123/reports'), 'nav-supervisor-dashboard');
+    assert.equal(openId(['student'], '/app/profile'), undefined);
+    assert.equal(openId(['student'], '/app/advice-archive'), undefined);
   });
 });

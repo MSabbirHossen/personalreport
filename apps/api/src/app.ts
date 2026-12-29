@@ -4,6 +4,8 @@ import helmet from 'helmet';
 import { config, validateStartupConfig } from './config/index.js';
 import { isDatabaseHealthy } from './db/mongo.js';
 import { requireAuth, requireActiveMembership } from './middleware/auth.js';
+import { logger } from './lib/logger.js';
+import { requestLogger } from './middleware/requestLogger.js';
 import { errorHandler } from './middleware/errorHandler.js';
 
 import { meRouter } from './routes/me.js';
@@ -26,14 +28,26 @@ if (config.trustProxy) {
   app.set('trust proxy', 1);
 }
 
+// Parse query strings as plain strings. The default parser turns `?id[$ne]=x`
+// into an object, which MongoDB would execute as an operator.
+app.set('query parser', 'simple');
+
 // Validate critical security configuration at startup
 const configValidation = validateStartupConfig();
 if (!configValidation.valid) {
-  console.error('❌ Configuration validation failed:', configValidation.errors);
+  logger.error('config_invalid', { errors: configValidation.errors });
   if (config.isProduction) {
     throw new Error(`Production configuration invalid: ${configValidation.errors.join('; ')}`);
   }
 }
+
+if (config.isProduction && !config.trustProxy) {
+  logger.warn('trust_proxy_disabled', {
+    message: 'TRUST_PROXY is not "true". Behind a proxy, every visitor will share one rate limit.',
+  });
+}
+
+app.use(requestLogger);
 
 // Global Security Middlewares
 const helmetMiddleware: any = (helmet as any).default || helmet;
@@ -42,6 +56,9 @@ app.use(
     crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
   })
 );
+
+// The phone app (apps/mobile) sends these origins, on iOS and Android
+const APP_ORIGINS = ['capacitor://localhost', 'https://localhost'];
 
 // Strict CORS Policy
 const corsOptions: cors.CorsOptions = {
@@ -56,7 +73,7 @@ const corsOptions: cors.CorsOptions = {
       // In production, reject wildcards and match allowed origins (or localhost if explicitly enabled)
       if (
         config.cors.allowedOrigins.includes(requestOrigin) ||
-        (isLocalhost && (process.env.ALLOW_LOCALHOST_CORS === 'true' || config.cors.allowedOrigins.some(o => o.includes('localhost') || o.includes('127.0.0.1'))))
+        (isLocalhost && (process.env.ALLOW_LOCALHOST_CORS === 'true' || config.cors.allowedOrigins.some(o => !APP_ORIGINS.includes(o) && (o.includes('localhost') || o.includes('127.0.0.1')))))
       ) {
         return callback(null, true);
       }
@@ -65,7 +82,7 @@ const corsOptions: cors.CorsOptions = {
 
     // In local development, permit configured origins or localhost/127.0.0.1
     const isLocalhost = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(requestOrigin);
-    if (config.cors.isWildcardAllowed || isLocalhost || config.cors.allowedOrigins.includes(requestOrigin)) {
+    if (config.cors.isWildcardAllowed || isLocalhost || APP_ORIGINS.includes(requestOrigin) || config.cors.allowedOrigins.includes(requestOrigin)) {
       return callback(null, true);
     }
 
@@ -77,7 +94,7 @@ const corsOptions: cors.CorsOptions = {
 };
 
 app.use(cors(corsOptions));
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '200kb' }));
 
 // Root & Liveness check (API process up) - supports '/', '/health', and '/api/health'
 app.get(['/', '/health', '/api/health'], (_req, res) => {
@@ -110,6 +127,12 @@ app.get(['/health/ready', '/api/health/ready'], async (_req, res) => {
 // API v1 Routes
 const v1 = express.Router();
 
+// Responses hold personal reports: keep them out of browser and proxy caches
+v1.use((_req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+  next();
+});
+
 // General API Rate Limiting across all v1 routes
 v1.use(generalApiLimiter);
 
@@ -130,6 +153,10 @@ v1.use('/organization', requireAuth, requireActiveMembership, organizationRouter
 v1.use('/notifications', requireAuth, requireActiveMembership, notificationsRouter);
 
 app.use('/api/v1', v1);
+
+app.use((_req, res) => {
+  res.status(404).json({ code: 'NOT_FOUND', message: 'No such API endpoint.' });
+});
 
 // Error handling middleware
 app.use(errorHandler);

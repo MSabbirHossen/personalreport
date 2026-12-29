@@ -1,3 +1,5 @@
+> The site no longer follows this design system. Its current colours and type are in `apps/web/src/styles/tokens.css`.
+
 # BPS_Report Design System
 
 Heritage-inspired UI system drawing on Bangladesh and Saudi Arabia flag colors and restrained Islamic geometric motifs.

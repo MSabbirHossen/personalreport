@@ -2,12 +2,15 @@ import { Router, Response } from 'express';
 import { ObjectId } from 'mongodb';
 import { AuthenticatedRequest, requireRole, requirePermission, requireAnyPermission } from '../middleware/auth.js';
 import { getDb } from '../db/mongo.js';
+import { sendRouteError } from '../lib/http.js';
+import { logger } from '../lib/logger.js';
 import {
   ReviewOutcomeInputSchema,
   CreateAdviceInputSchema,
   SupervisorQueueQuerySchema,
   PERMISSIONS,
 } from '@reportbd/shared';
+import { currentMonthKey } from '../lib/dates.js';
 import { createInAppNotification } from '../services/notifications.js';
 import { logAuditEvent } from '../services/audit.js';
 import { sensitiveOpsLimiter } from '../middleware/rateLimiter.js';
@@ -45,7 +48,7 @@ supervisorRouter.get('/dashboard', requirePermission(PERMISSIONS.SUPERVISOR_DASH
   try {
     const user = req.user!;
     const db = await getDb();
-    const currentMonth = new Date().toISOString().substring(0, 7);
+    const currentMonth = currentMonthKey();
 
     const isOrgAdmin = user.roles.includes('org_admin') || user.roles.includes('platform_admin');
     let studentIds: string[] = [];
@@ -141,7 +144,7 @@ supervisorRouter.get('/dashboard', requirePermission(PERMISSIONS.SUPERVISOR_DASH
       },
     });
   } catch (err: any) {
-    res.status(500).json({ code: 'FETCH_FAILED', message: err.message });
+    sendRouteError(res, err, 'FETCH_FAILED');
   }
 });
 
@@ -163,7 +166,8 @@ supervisorRouter.get('/queue', requirePermission(PERMISSIONS.SUPERVISOR_QUEUE_RE
       }
     }
 
-    const filter: any = { orgId: user.orgId! };
+    // Drafts are private to the student until submitted
+    const filter: any = { orgId: user.orgId!, status: { $ne: 'draft' } };
 
     if (!isOrgAdmin) {
       filter.studentId = { $in: studentIds };
@@ -239,7 +243,7 @@ supervisorRouter.get('/queue', requirePermission(PERMISSIONS.SUPERVISOR_QUEUE_RE
       limit: queryParams.limit,
     });
   } catch (err: any) {
-    res.status(500).json({ code: 'FETCH_FAILED', message: err.message });
+    sendRouteError(res, err, 'FETCH_FAILED');
   }
 });
 
@@ -283,7 +287,7 @@ supervisorRouter.get('/students', requirePermission(PERMISSIONS.SUPERVISOR_STUDE
       })),
     });
   } catch (err: any) {
-    res.status(500).json({ code: 'FETCH_FAILED', message: err.message });
+    sendRouteError(res, err, 'FETCH_FAILED');
   }
 });
 
@@ -316,12 +320,18 @@ supervisorRouter.get('/students/:studentId/reports', requirePermission(PERMISSIO
       .find({
         orgId: user.orgId,
         studentId: studentId,
+        status: { $ne: 'draft' },
       })
       .sort({ monthKey: -1 })
       .toArray();
 
+    const student = ObjectId.isValid(studentId)
+      ? await db.collection('users').findOne({ _id: new ObjectId(studentId) })
+      : null;
+
     res.json({
       studentId,
+      studentName: student?.name || 'Unknown',
       reports: reports.map((r: any) => ({
         id: r._id.toString(),
         monthKey: r.monthKey,
@@ -338,7 +348,7 @@ supervisorRouter.get('/students/:studentId/reports', requirePermission(PERMISSIO
       })),
     });
   } catch (err: any) {
-    res.status(500).json({ code: 'FETCH_FAILED', message: err.message });
+    sendRouteError(res, err, 'FETCH_FAILED');
   }
 });
 
@@ -362,7 +372,7 @@ supervisorRouter.get('/reports/:outcomeId', requirePermission(PERMISSIONS.SUPERV
       orgId: user.orgId,
     });
 
-    if (!outcome) {
+    if (!outcome || outcome.status === 'draft') {
       res.status(404).json({ code: 'NOT_FOUND', message: 'Monthly report not found.' });
       return;
     }
@@ -450,7 +460,7 @@ supervisorRouter.get('/reports/:outcomeId', requirePermission(PERMISSIONS.SUPERV
       })),
     });
   } catch (err: any) {
-    res.status(500).json({ code: 'FETCH_FAILED', message: err.message });
+    sendRouteError(res, err, 'FETCH_FAILED');
   }
 });
 
@@ -582,6 +592,7 @@ supervisorRouter.post('/reviews/:outcomeId', sensitiveOpsLimiter, requirePermiss
         monthKey: outcome.monthKey,
         body: body.feedback,
         isAcknowledged: false,
+        replies: [],
         createdAt: now,
       });
     }
@@ -611,7 +622,7 @@ supervisorRouter.post('/reviews/:outcomeId', sensitiveOpsLimiter, requirePermiss
         idempotencyKey: `outcome_${outcomeId}_${notifType}_${updatedRevision}`,
       });
     } catch (notifErr) {
-      console.error('Failed to dispatch student review notification:', notifErr);
+      logger.error('notification_failed', { reason: String(notifErr) });
     }
 
     // Record audit event
@@ -627,7 +638,7 @@ supervisorRouter.post('/reviews/:outcomeId', sensitiveOpsLimiter, requirePermiss
         monthKey: outcome.monthKey,
         action: body.action,
         status: newStatus,
-        feedback: body.feedback,
+        hasFeedback: Boolean(body.feedback),
         revision: updatedRevision,
       },
       ip: req.ip,
@@ -642,7 +653,7 @@ supervisorRouter.post('/reviews/:outcomeId', sensitiveOpsLimiter, requirePermiss
       revision: updatedRevision,
     });
   } catch (err: any) {
-    res.status(400).json({ code: 'REVIEW_FAILED', message: err.message });
+    sendRouteError(res, err, 'REVIEW_FAILED');
   }
 });
 
@@ -667,6 +678,16 @@ supervisorRouter.post('/advice', requirePermission(PERMISSIONS.SUPERVISOR_ADVICE
         res.status(403).json({ code: 'FORBIDDEN', message: 'You are not assigned to this student.' });
         return;
       }
+    }
+
+    const studentMembership = await db.collection('memberships').findOne({
+      orgId: user.orgId,
+      userId: body.studentId,
+      status: 'active',
+    });
+    if (!studentMembership) {
+      res.status(404).json({ code: 'STUDENT_NOT_FOUND', message: 'This student is not an active member of your organization.' });
+      return;
     }
 
     const adviceDoc = {
@@ -703,7 +724,7 @@ supervisorRouter.post('/advice', requirePermission(PERMISSIONS.SUPERVISOR_ADVICE
         idempotencyKey: `advice_${adviceId}`,
       });
     } catch (notifErr) {
-      console.error('Failed to dispatch advice notification:', notifErr);
+      logger.error('notification_failed', { reason: String(notifErr) });
     }
 
     // Record audit event
@@ -728,6 +749,6 @@ supervisorRouter.post('/advice', requirePermission(PERMISSIONS.SUPERVISOR_ADVICE
       advice: { id: adviceId, ...adviceDoc },
     });
   } catch (err: any) {
-    res.status(400).json({ code: 'ADVICE_FAILED', message: err.message });
+    sendRouteError(res, err, 'ADVICE_FAILED');
   }
 });

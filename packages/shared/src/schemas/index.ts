@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/v3';
 
 // ==================== User & Profile ====================
 export const UserProfileSchema = z.object({
@@ -20,14 +20,29 @@ export const UpdateProfileInputSchema = z.object({
 });
 
 // ==================== Daily Reporting ====================
-export const DateKeySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date format (YYYY-MM-DD)');
-export const MonthKeySchema = z.string().regex(/^\d{4}-\d{2}$/, 'Invalid month format (YYYY-MM)');
+export const DateKeySchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date format (YYYY-MM-DD)')
+  .refine((key) => {
+    const parsed = new Date(`${key}T00:00:00Z`);
+    return !isNaN(parsed.getTime()) && parsed.toISOString().startsWith(key);
+  }, 'This date does not exist');
+export const MonthKeySchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Invalid month format (YYYY-MM)');
+
+// Metric ids become MongoDB field names, so operators and paths are refused
+const MetricKeySchema = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, 'Invalid metric id');
+const MetricTextSchema = z.string().max(500);
+const MAX_METRICS = 200;
+const withinMetricLimit = (values: Record<string, unknown>) => Object.keys(values).length <= MAX_METRICS;
+const METRIC_LIMIT_MESSAGE = `No more than ${MAX_METRICS} metrics are allowed`;
 
 export const SaveDailyReportInputSchema = z
   .object({
     dateKey: DateKeySchema,
-    templateVersionId: z.string().optional(),
-    values: z.record(z.union([z.number(), z.boolean(), z.string(), z.null()])),
+    templateVersionId: z.string().max(64).optional(),
+    values: z
+      .record(MetricKeySchema, z.union([z.number(), z.boolean(), MetricTextSchema, z.null()]))
+      .refine(withinMetricLimit, METRIC_LIMIT_MESSAGE),
     revision: z.number().int().nonnegative().optional(),
     reason: z.string().max(300).optional(), // Reason for correction if editing prior saved date
   })
@@ -80,7 +95,7 @@ export const SaveDailyReportInputSchema = z
 // ==================== Monthly Plan ====================
 export const SaveMonthlyPlanInputSchema = z.object({
   monthKey: MonthKeySchema,
-  targets: z.record(z.union([z.number(), z.string()])),
+  targets: z.record(MetricKeySchema, z.union([z.number(), MetricTextSchema])).refine(withinMetricLimit, METRIC_LIMIT_MESSAGE),
   notes: z.string().max(1000).optional(),
   revision: z.number().int().nonnegative().optional(),
 });
@@ -88,7 +103,11 @@ export const SaveMonthlyPlanInputSchema = z.object({
 // ==================== Monthly Outcome ====================
 export const SaveMonthlyOutcomeInputSchema = z.object({
   monthKey: MonthKeySchema,
-  manualValues: z.record(z.union([z.number(), z.string(), z.null()])).optional().default({}),
+  manualValues: z
+    .record(MetricKeySchema, z.union([z.number(), MetricTextSchema, z.null()]))
+    .refine(withinMetricLimit, METRIC_LIMIT_MESSAGE)
+    .optional()
+    .default({}),
   reflections: z.object({
     achievements: z.string().max(2000).optional(),
     challenges: z.string().max(2000).optional(),
@@ -122,6 +141,11 @@ export const ReplyAdviceInputSchema = z.object({
   body: z.string().min(2).max(2000),
 });
 
+export const AdviceQuerySchema = z.object({
+  studentId: z.string().max(64).optional(),
+  monthKey: MonthKeySchema.optional(),
+});
+
 export const SupervisorQueueQuerySchema = z.object({
   monthKey: MonthKeySchema.optional(),
   status: z.enum(['all', 'submitted', 'in_review', 'acknowledged', 'returned']).optional().default('submitted'),
@@ -139,9 +163,16 @@ export const CreateInvitationInputSchema = z.object({
   expiresInDays: z.number().int().min(1).max(30).default(7),
 });
 
+export const UpdateMemberInputSchema = z
+  .object({
+    roles: z.array(z.enum(['student', 'supervisor', 'org_admin'])).min(1).optional(),
+    status: z.enum(['active', 'suspended']).optional(),
+  })
+  .refine((v) => v.roles !== undefined || v.status !== undefined, 'Nothing to update');
+
 export const AssignSupervisorInputSchema = z.object({
-  studentId: z.string(),
-  supervisorId: z.string(),
+  studentId: z.string().min(1).max(64),
+  supervisorId: z.string().min(1).max(64),
   startAt: z.string().optional(),
 });
 

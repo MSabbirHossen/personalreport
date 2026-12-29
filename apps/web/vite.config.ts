@@ -14,7 +14,7 @@ export default defineConfig({
     port: 3000,
     proxy: {
       '/api': {
-        target: 'http://localhost:4000',
+        target: `http://127.0.0.1:${process.env.API_PORT || 4000}`,
         changeOrigin: true,
         configure: (proxy) => {
           proxy.on('error', (_err, _req, res: any) => {
@@ -39,7 +39,7 @@ export default defineConfig({
         manualChunks: {
           vendor: ['react', 'react-dom', 'react-router-dom'],
           query: ['@tanstack/react-query'],
-          firebase: ['firebase/app', 'firebase/auth'],
+          firebase: ['@firebase/app', '@firebase/auth'],
           icons: ['lucide-react'],
         },
       },

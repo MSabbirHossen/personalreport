@@ -1,6 +1,12 @@
 import { Locale } from '../types.js';
 
 const BN_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+/**
+ * ar-EG rather than ar-SA: the latter defaults to the Hijri calendar, while reports use Gregorian dates.
+ * The digits are named because iPhones otherwise write Bangla dates with 0-9.
+ */
+const INTL_LOCALE: Record<Locale, string> = { bn: 'bn-BD-u-nu-beng', en: 'en-GB', ar: 'ar-EG-u-nu-arab' };
+
 const AR_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
 
 export function formatNumber(
@@ -29,9 +35,9 @@ export function formatDate(
   try {
     const d = typeof dateInput === 'string' ? new Date(dateInput) : dateInput;
     if (isNaN(d.getTime())) return String(dateInput);
-
-    const intlLocale = locale === 'bn' ? 'bn-BD' : locale === 'ar' ? 'ar-SA' : 'en-US';
-    return new Intl.DateTimeFormat(intlLocale, options).format(d);
+    // A bare YYYY-MM-DD is a calendar day, so it must not shift with the viewer's timezone
+    const isDay = typeof dateInput === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateInput);
+    return new Intl.DateTimeFormat(INTL_LOCALE[locale], isDay ? { ...options, timeZone: 'UTC' } : options).format(d);
   } catch {
     return String(dateInput);
   }
@@ -46,8 +52,7 @@ export function formatTime(
   try {
     const d = typeof dateInput === 'string' ? new Date(dateInput) : dateInput;
     if (isNaN(d.getTime())) return '';
-    const intlLocale = locale === 'bn' ? 'bn-BD' : locale === 'ar' ? 'ar-SA' : 'en-US';
-    return new Intl.DateTimeFormat(intlLocale, options).format(d);
+    return new Intl.DateTimeFormat(INTL_LOCALE[locale], options).format(d);
   } catch {
     return '';
   }
@@ -85,7 +90,6 @@ export function formatMonthKey(monthKey: string, locale: Locale): string {
   const month = Number(monthStr) - 1;
 
   const date = new Date(year, month, 1);
-  const intlLocale = locale === 'bn' ? 'bn-BD' : locale === 'ar' ? 'ar-SA' : 'en-US';
 
-  return new Intl.DateTimeFormat(intlLocale, { month: 'long', year: 'numeric' }).format(date);
+  return new Intl.DateTimeFormat(INTL_LOCALE[locale], { month: 'long', year: 'numeric' }).format(date);
 }
