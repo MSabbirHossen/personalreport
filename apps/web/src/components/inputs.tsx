@@ -14,22 +14,19 @@ interface NumberInputProps {
   stepper?: boolean;
   invalid?: boolean;
   describedBy?: string;
-  className?: string;
 }
 
-/** Accepts Bangla, Arabic or Latin digits, and shows them in the reader's language. */
-export const NumberInput: React.FC<NumberInputProps> = ({
+/** The number itself, without the box around it. Accepts Bangla, Arabic or Latin digits, and shows them in the reader's language. */
+const Digits: React.FC<Omit<NumberInputProps, 'stepper'>> = ({
   id,
   name,
   value,
   onChange,
   step = 1,
-  stepper = false,
   invalid,
   describedBy,
-  className = 'w-20',
 }) => {
-  const { t, formatNumber } = useLanguage();
+  const { formatNumber } = useLanguage();
   // What is being typed, kept so that "7." is not turned into "7" before the next digit
   const [draft, setDraft] = useState<string | null>(null);
 
@@ -40,12 +37,7 @@ export const NumberInput: React.FC<NumberInputProps> = ({
     onChange(text === '' || text === '.' ? null : Number(text));
   };
 
-  const nudge = (by: number) => {
-    setDraft(null);
-    onChange(Math.max(0, (value ?? 0) + by));
-  };
-
-  const input = (
+  return (
     <input
       id={id}
       type="text"
@@ -54,21 +46,43 @@ export const NumberInput: React.FC<NumberInputProps> = ({
       aria-label={id ? undefined : name}
       aria-invalid={invalid || undefined}
       aria-describedby={describedBy}
+      // A dash for no answer, so that it never looks like a zero
+      placeholder="–"
       value={formatNumber(draft ?? value ?? '')}
       onChange={(event) => type(event.target.value)}
+      // Typing replaces the old number
+      onFocus={(event) => event.target.select()}
       onBlur={() => setDraft(null)}
-      className={`input text-center tabular-nums ${className}`}
+      className="amount-digits"
     />
   );
-  if (!stepper) return input;
+};
+
+export const NumberInput: React.FC<NumberInputProps> = ({ stepper = false, ...field }) => {
+  const { t } = useLanguage();
+  const { name, value, onChange } = field;
+  if (!stepper) {
+    return (
+      <div className="amount w-28">
+        <Digits {...field} />
+      </div>
+    );
+  }
 
   return (
-    <div className="flex items-center gap-1">
-      <button type="button" className="btn btn-quiet btn-icon" aria-label={t('common.decrease', { name })} disabled={!value} onClick={() => nudge(-1)}>
+    <div className="amount">
+      {/* On an empty field this enters 0, for "none today" */}
+      <button
+        type="button"
+        className="amount-step"
+        aria-label={t('common.decrease', { name })}
+        disabled={value === 0}
+        onClick={() => onChange(Math.max(0, (value ?? 0) - 1))}
+      >
         <Minus className="h-4 w-4" />
       </button>
-      {input}
-      <button type="button" className="btn btn-quiet btn-icon" aria-label={t('common.increase', { name })} onClick={() => nudge(1)}>
+      <Digits {...field} />
+      <button type="button" className="amount-step" aria-label={t('common.increase', { name })} onClick={() => onChange((value ?? 0) + 1)}>
         <Plus className="h-4 w-4" />
       </button>
     </div>
@@ -76,7 +90,7 @@ export const NumberInput: React.FC<NumberInputProps> = ({
 };
 
 /** Hours and minutes, stored as total minutes. */
-export const DurationInput: React.FC<Omit<NumberInputProps, 'step' | 'stepper' | 'className'>> = ({
+export const DurationInput: React.FC<Omit<NumberInputProps, 'step' | 'stepper'>> = ({
   id,
   name,
   value,
@@ -91,18 +105,21 @@ export const DurationInput: React.FC<Omit<NumberInputProps, 'step' | 'stepper' |
 
   // Typing 90 into minutes becomes 1 hour 30, which is what was meant
   return (
-    <div className="flex items-center gap-1.5 text-sm text-ink-soft">
-      <NumberInput id={id} name={name} value={hours} onChange={(h) => update(h, minutes)} invalid={invalid} describedBy={describedBy} className="w-14 px-1" />
-      <span>{t('common.hours')}</span>
-      <NumberInput
-        name={`${name}, ${t('common.minutes')}`}
-        value={minutes}
-        onChange={(m) => update(hours, m)}
-        invalid={invalid}
-        describedBy={describedBy}
-        className="w-14 px-1"
-      />
-      <span>{t('common.minutes')}</span>
+    <div className="amount">
+      <label className="amount-part">
+        <Digits id={id} name={name} value={hours} onChange={(h) => update(h, minutes)} invalid={invalid} describedBy={describedBy} />
+        {t('common.hours')}
+      </label>
+      <label className="amount-part">
+        <Digits
+          name={`${name}, ${t('common.minutes')}`}
+          value={minutes}
+          onChange={(m) => update(hours, m)}
+          invalid={invalid}
+          describedBy={describedBy}
+        />
+        {t('common.minutes')}
+      </label>
     </div>
   );
 };
