@@ -10,7 +10,7 @@ import {
   SupervisorQueueQuerySchema,
   PERMISSIONS,
 } from '@reportbd/shared';
-import { currentMonthKey } from '../lib/dates.js';
+import { currentMonthStart } from '../lib/dates.js';
 import { createInAppNotification } from '../services/notifications.js';
 import { logAuditEvent } from '../services/audit.js';
 import { sensitiveOpsLimiter } from '../middleware/rateLimiter.js';
@@ -48,7 +48,6 @@ supervisorRouter.get('/dashboard', requirePermission(PERMISSIONS.SUPERVISOR_DASH
   try {
     const user = req.user!;
     const db = await getDb();
-    const currentMonth = currentMonthKey();
 
     const isOrgAdmin = user.roles.includes('org_admin') || user.roles.includes('platform_admin');
     let studentIds: string[] = [];
@@ -75,10 +74,10 @@ supervisorRouter.get('/dashboard', requirePermission(PERMISSIONS.SUPERVISOR_DASH
     }
     const pendingReviewsCount = await db.collection('monthlyOutcomes').countDocuments(pendingQuery);
 
-    // Reviewed this month
+    // Reviewed this month, whichever month the report is about
     const reviewedQuery: any = {
       orgId: user.orgId!,
-      monthKey: currentMonth,
+      reviewedAt: { $gte: currentMonthStart() },
     };
     if (!isOrgAdmin) {
       reviewedQuery.studentId = { $in: studentIds };

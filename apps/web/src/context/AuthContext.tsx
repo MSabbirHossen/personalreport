@@ -25,6 +25,8 @@ export interface AuthUser {
   roles: SystemRole[];
   orgId?: string;
   profile?: Record<string, string>;
+  /** Was a member, until an administrator suspended them */
+  suspended?: boolean;
 }
 
 /** `failed` means signed in, but the server could not say who this is or what they may do. */
@@ -34,6 +36,8 @@ interface AuthContextType {
   status: Status;
   user: AuthUser | null;
   error: unknown;
+  /** True after choosing to sign out, so the next person does not start on this person's page. */
+  leftOnPurpose: boolean;
   loginWithEmail: (email: string, password: string) => Promise<void>;
   loginWithGoogle: () => Promise<void>;
   loginDemo: (role: SystemRole) => Promise<void>;
@@ -58,6 +62,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [status, setStatus] = useState<Status>('loading');
   const [user, setUser] = useState<AuthUser | null>(null);
   const [error, setError] = useState<unknown>(null);
+  const [leftOnPurpose, setLeftOnPurpose] = useState(false);
 
   /** Roles only ever come from the server. If it cannot answer, the person gets a retry, not a guess. */
   const loadUser = useCallback(async () => {
@@ -65,6 +70,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const { user: current } = await api.getMe();
       setUser(current);
       setError(null);
+      setLeftOnPurpose(false);
       setStatus('ready');
     } catch (err) {
       setUser(null);
@@ -106,6 +112,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       status,
       user,
       error,
+      leftOnPurpose,
       sendVerification,
       refreshUser: loadUser,
       loginWithEmail: async (email, password) => {
@@ -150,6 +157,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return true;
       },
       logout: async () => {
+        setLeftOnPurpose(true);
         setDevToken(null);
         if (auth?.currentUser) await signOut(auth);
         queryClient.clear(); // the next person on this device must not see cached reports
@@ -157,7 +165,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setStatus('signedOut');
       },
     };
-  }, [status, user, error, loadUser, queryClient]);
+  }, [status, user, error, leftOnPurpose, loadUser, queryClient]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };

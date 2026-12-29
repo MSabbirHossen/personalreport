@@ -38,6 +38,8 @@ const queryClient = new QueryClient({
       // Worth one more try only when the server or network failed, not when it said no
       retry: (failureCount, error: any) => failureCount < 1 && (error?.code === 'NETWORK' || error?.status >= 500),
     },
+    // Without internet a save fails at once and says so. The default would wait, showing "Saving…", and be lost if the app closes.
+    mutations: { networkMode: 'always' },
   },
 });
 

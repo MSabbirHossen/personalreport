@@ -161,7 +161,14 @@ const Invitations: React.FC = () => {
       query.refetch();
     },
   });
-  const revoke = useMutation({ mutationFn: api.revokeInvitation, onSuccess: () => query.refetch() });
+  const revoke = useMutation({
+    mutationFn: api.revokeInvitation,
+    onSuccess: (_, id) => {
+      // Its link no longer works, and it no longer blocks a new one
+      if (create.isError || id === create.data?.invitation.id) create.reset();
+      query.refetch();
+    },
+  });
   const created = create.data?.invitation;
   const link = created && `${SITE_ORIGIN}/invite/${created.token}`;
   const open = (query.data?.invitations ?? []).filter((item) => item.status === 'pending' && item.expiresAt > new Date().toISOString());

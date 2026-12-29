@@ -9,7 +9,7 @@ import { AccessDenied } from '../ErrorPages.js';
 import { AuthFrame } from '../layout/AuthFrame.js';
 import { Loading } from '../ui.js';
 
-/** Signed in, but there is nothing to show: either no organization yet, or the server did not answer. */
+/** Signed in, but there is nothing to show: no organization yet, suspended, or the server did not answer. */
 const Blocked: React.FC<{ title: string; body: string; actionLabel: string }> = ({ title, body, actionLabel }) => {
   const { t } = useLanguage();
   const { refreshUser, logout } = useAuth();
@@ -39,14 +39,19 @@ const Blocked: React.FC<{ title: string; body: string; actionLabel: string }> = 
 
 /** Requires a signed-in member of an organization. */
 export const RequireMember: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { status, user, error } = useAuth();
+  const { status, user, error, leftOnPurpose } = useAuth();
   const { t } = useLanguage();
   const location = useLocation();
 
   if (status === 'loading') return <Loading fullScreen />;
-  if (status === 'signedOut') return <Navigate to={withRedirect('/login', location.pathname + location.search)} replace />;
+  if (status === 'signedOut') {
+    return <Navigate to={leftOnPurpose ? '/login' : withRedirect('/login', location.pathname + location.search)} replace />;
+  }
   if (status === 'failed' || !user) {
     return <Blocked title={t('session.unreachableTitle')} body={t(errorKey(error))} actionLabel={t('common.retry')} />;
+  }
+  if (user.suspended) {
+    return <Blocked title={t('session.suspendedTitle')} body={t('session.suspendedBody')} actionLabel={t('session.checkAgain')} />;
   }
   if (user.roles.length === 0) {
     return (
