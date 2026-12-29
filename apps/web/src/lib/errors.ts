@@ -26,6 +26,7 @@ const MESSAGE_KEYS: Record<string, string> = {
   INVITATION_EMAIL_MISMATCH: 'invite.wrongAccount',
   EMAIL_NOT_VERIFIED: 'invite.verifyNotYet',
   ALREADY_MEMBER: 'errors.alreadyMember',
+  ALREADY_INVITED: 'errors.alreadyInvited',
   ALREADY_ASSIGNED: 'errors.alreadyAssigned',
   INVALID_STUDENT: 'errors.invalidAssignment',
   INVALID_SUPERVISOR: 'errors.invalidAssignment',

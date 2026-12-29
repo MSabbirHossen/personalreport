@@ -277,6 +277,17 @@ organizationRouter.post('/invitations', inviteRateLimiter, requirePermission(PER
       }
     }
 
+    const openInvitation = await db.collection('invitations').findOne({
+      orgId: user.orgId!,
+      email,
+      status: 'pending',
+      expiresAt: { $gte: nowIso },
+    });
+    if (openInvitation) {
+      res.status(409).json({ code: 'ALREADY_INVITED', message: 'This email already has an open invitation. Cancel it first.' });
+      return;
+    }
+
     // Generate cryptographically secure token
     const token = crypto.randomBytes(24).toString('hex');
     const expiresInDays = body.expiresInDays || 7;
