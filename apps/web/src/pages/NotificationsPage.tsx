@@ -58,7 +58,7 @@ export const NotificationsPage: React.FC = () => {
                 >
                   <span
                     aria-hidden
-                    className={`flex h-11 w-11 shrink-0 items-center justify-center ${item.isRead ? 'bg-primary-soft text-primary' : 'bg-flag-bd text-flag-ink'}`}
+                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded ${item.isRead ? 'bg-primary-soft text-primary' : 'bg-flag-bd text-flag-ink'}`}
                   >
                     <Icon className="h-5 w-5" />
                   </span>

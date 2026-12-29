@@ -202,7 +202,7 @@ const Invitations: React.FC = () => {
         </div>
         {create.isError && <ErrorState error={create.error} />}
         {link && (
-          <div className="space-y-2 bg-primary-soft p-4">
+          <div className="space-y-2 rounded bg-primary-soft p-4">
             <Field label={t('people.linkReady', { email: created.email })}>
               {(props) => <input {...props} readOnly dir="ltr" className="input" value={link} onFocus={(event) => event.target.select()} />}
             </Field>

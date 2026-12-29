@@ -42,7 +42,7 @@ export const Disc: React.FC<{ children: React.ReactNode; size?: keyof typeof SIZ
 
 /** What needs doing now on the Bangladesh green; the record so far on the Saudi green. */
 export const FlagBand: React.FC<{ now: React.ReactNode; record: React.ReactNode }> = ({ now, record }) => (
-  <section className="flag no-print grid gap-1.5 md:grid-cols-2">
+  <section className="flag no-print grid gap-1.5 overflow-hidden rounded-lg md:grid-cols-2">
     <div className="flex flex-wrap items-center gap-x-4 gap-y-4 bg-flag-bd p-4 sm:gap-x-7 sm:p-7">{now}</div>
     <div className="flex min-w-0 flex-col justify-center gap-3.5 bg-flag-ksa p-4 sm:p-7">{record}</div>
   </section>
@@ -58,7 +58,7 @@ export const FlagRule: React.FC<{ count?: number }> = ({ count = 0 }) => {
   const { formatNumber } = useLanguage();
   return (
     <div aria-hidden className={`no-print relative flex items-center ${count ? 'h-12' : 'h-2.5'}`}>
-      <div className="grid h-2.5 w-full grid-cols-2 gap-1.5">
+      <div className="grid h-2.5 w-full grid-cols-2 gap-1.5 overflow-hidden rounded-full">
         <span className="bg-flag-bd" />
         <span className="bg-flag-ksa" />
       </div>

@@ -15,8 +15,8 @@ export function useMetricFormat() {
 }
 
 export const ProgressBar: React.FC<{ ratio: number }> = ({ ratio }) => (
-  <span className="block h-2 w-full overflow-hidden bg-primary-soft" aria-hidden>
-    <span className="block h-full bg-primary" style={{ width: `${Math.min(100, ratio * 100)}%` }} />
+  <span className="block h-2 w-full overflow-hidden rounded-full bg-primary-soft" aria-hidden>
+    <span className="block h-full rounded-full bg-primary" style={{ width: `${Math.min(100, ratio * 100)}%` }} />
   </span>
 );
 

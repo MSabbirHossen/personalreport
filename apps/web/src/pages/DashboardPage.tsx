@@ -154,7 +154,7 @@ const SupervisorHome: React.FC = () => {
                 <li key={item.id}>
                   <Link
                     to={`/supervisor/reports/${item.id}`}
-                    className="flex flex-wrap items-baseline justify-between gap-x-4 px-4 py-3 hover:bg-sheet-muted"
+                    className="flex flex-wrap items-baseline justify-between gap-x-4 px-4 py-3 -outline-offset-2 hover:bg-sheet-muted"
                   >
                     <strong>{item.studentName}</strong>
                     <span className="text-sm text-ink-soft">

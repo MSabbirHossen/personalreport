@@ -20,8 +20,14 @@ export default {
       caution: { DEFAULT: 'var(--caution)', soft: 'var(--caution-soft)' },
       flag: { bd: 'var(--flag-bd)', ksa: 'var(--flag-ksa)', red: 'var(--flag-red)', ink: 'var(--flag-ink)' },
     },
-    // Square corners, as on a flag; only discs and counters are round
-    borderRadius: { none: '0', full: '9999px' },
+    borderRadius: {
+      none: '0',
+      xs: 'var(--radius-xs)',
+      sm: 'var(--radius-sm)',
+      DEFAULT: 'var(--radius)',
+      lg: 'var(--radius-lg)',
+      full: '9999px',
+    },
     extend: {
       // The part of the screen below a phone's status bar
       minHeight: { dvh: 'calc(100dvh - var(--safe-top))' },

@@ -41,11 +41,11 @@ export const AdviceThread: React.FC<{ advice: any; onChanged: () => void; isNew?
   });
 
   return (
-    <article className={`sheet space-y-4 p-4 sm:p-6 ${isNew ? 'border-t-[6px] border-t-primary' : ''}`}>
+    <article className={`sheet space-y-4 p-4 sm:p-6 ${isNew ? 'pt-[22px] shadow-[inset_0_6px_0_var(--primary)] sm:pt-[30px]' : ''}`}>
       {advice.monthKey && <p className="text-sm text-ink-soft">{t('advice.about', { month: formatMonthKey(advice.monthKey) })}</p>}
       <Message author={advice.authorName} at={advice.createdAt} body={advice.body} />
       {advice.replies?.length > 0 && (
-        <div className="ms-3 space-y-4 bg-page p-4 sm:ms-6">
+        <div className="ms-3 space-y-4 rounded bg-page p-4 sm:ms-6">
           {advice.replies.map((item: any) => (
             <Message key={item.id} author={item.authorName} at={item.createdAt} body={item.body} />
           ))}

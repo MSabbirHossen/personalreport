@@ -8,9 +8,9 @@ import { daysOfMonth, todayKey } from '../lib/dates.js';
 const SATURDAY = Date.UTC(2024, 0, 6);
 const DAY = 86_400_000;
 
-const FULL = 'bg-flag-ink text-flag-bd';
-const PARTLY = 'border-2 border-b-[9px] border-flag-ink';
-const EMPTY = 'border border-dashed border-flag-ink';
+const FULL = 'rounded-sm bg-flag-ink text-flag-bd';
+const PARTLY = 'rounded-sm border-2 border-b-[9px] border-flag-ink';
+const EMPTY = 'rounded-sm border border-dashed border-flag-ink';
 
 /** The month in white on green: solid days are complete, open ones are not. Today is the red disc. */
 export const MonthCalendar: React.FC<{ month: string; reports: Record<string, { values?: Values } | undefined> }> = ({ month, reports }) => {
@@ -56,9 +56,9 @@ export const MonthCalendar: React.FC<{ month: string; reports: Record<string, { 
       </ol>
       <ul className="flex flex-wrap gap-x-5 gap-y-1 text-xs" aria-hidden>
         {[
-          [FULL, 'home.legendFull'],
-          ['border-2 border-b-[6px] border-flag-ink', 'home.legendPartly'],
-          [EMPTY, 'home.legendEmpty'],
+          [FULL.replace('rounded-sm', 'rounded-xs'), 'home.legendFull'],
+          ['rounded-xs border-2 border-b-[6px] border-flag-ink', 'home.legendPartly'],
+          [EMPTY.replace('rounded-sm', 'rounded-xs'), 'home.legendEmpty'],
         ].map(([look, label]) => (
           <li key={label} className="flex items-center gap-2">
             <span className={`h-4 w-4 ${look}`} />

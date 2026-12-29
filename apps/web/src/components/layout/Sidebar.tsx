@@ -22,7 +22,7 @@ export const NavigationList: React.FC<{ onNavigate?: () => void }> = ({ onNaviga
         to={item.href}
         onClick={onNavigate}
         className={({ isActive }: { isActive: boolean }) =>
-          `flex min-h-11 items-center gap-3 px-3 py-2 text-sm -outline-offset-2 ${
+          `flex min-h-11 items-center gap-3 rounded px-3 py-2 text-sm -outline-offset-2 ${
             isActive ? 'bg-flag-bd font-bold text-flag-ink' : 'hover:bg-primary-soft'
           }`
         }
@@ -54,7 +54,7 @@ export const NavigationList: React.FC<{ onNavigate?: () => void }> = ({ onNaviga
           <button
             type="button"
             onClick={logout}
-            className="flex min-h-11 w-full items-center gap-3 px-3 py-2 text-start text-sm -outline-offset-2 hover:bg-primary-soft"
+            className="flex min-h-11 w-full items-center gap-3 rounded px-3 py-2 text-start text-sm -outline-offset-2 hover:bg-primary-soft"
           >
             <LogOut className="rtl-flip h-5 w-5 shrink-0" aria-hidden />
             {t('nav.signOut')}

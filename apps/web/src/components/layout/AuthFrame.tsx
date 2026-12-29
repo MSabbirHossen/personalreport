@@ -27,7 +27,7 @@ export const AuthFrame: React.FC<{ title: string; subtitle?: string; children: R
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[minmax(0,5fr)_5.25rem_minmax(0,6fr)]">
       <aside className="flag hidden flex-col justify-between gap-10 bg-flag-bd p-12 lg:flex">
-        <div className="self-start bg-flag-ink py-2 pe-4 ps-2.5 text-flag-bd">
+        <div className="self-start rounded bg-flag-ink py-2 pe-4 ps-2.5 text-flag-bd">
           <BPSReportLogo size={40} />
         </div>
         <div aria-hidden className="ps-[8%]">

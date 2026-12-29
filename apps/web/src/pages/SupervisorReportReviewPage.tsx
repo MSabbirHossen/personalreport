@@ -39,7 +39,7 @@ const Decision: React.FC<{ outcomeId: string; revision: number; onDone: (action:
 
   return (
     <form
-      className="flag space-y-4 bg-flag-bd p-5 sm:p-6"
+      className="flag space-y-4 rounded-lg bg-flag-bd p-5 sm:p-6"
       onSubmit={(event) => {
         event.preventDefault();
         setChecked(true);
@@ -51,7 +51,7 @@ const Decision: React.FC<{ outcomeId: string; revision: number; onDone: (action:
         {CHOICES.map(([value, label, body]) => (
           <label
             key={value}
-            className={`flex cursor-pointer items-start gap-3 border border-flag-ink p-3.5 ${action === value ? 'bg-flag-ink text-flag-bd' : ''}`}
+            className={`flex cursor-pointer items-start gap-3 rounded border border-flag-ink p-3.5 ${action === value ? 'bg-flag-ink text-flag-bd' : ''}`}
           >
             <input type="radio" name="decision" className="mt-1 h-4 w-4 accent-flag-bd" checked={action === value} onChange={() => setAction(value)} />
             <span>

@@ -1,6 +1,6 @@
 /*
  * Design tokens. Two greens and a red disc from the flags of Bangladesh and Saudi Arabia,
- * set like a printed report book: serif type, square corners, double rules. Red is kept
+ * set like a printed report book: serif type, softly rounded cards, double rules. Red is kept
  * for today and for things that need attention.
  */
 :root {
@@ -27,6 +27,13 @@
   --flag-red: #f42a41;
   --flag-ink: #ffffff;
   --focus: #1458c8;
+
+  /* Corners: tiny marks, small parts, buttons and fields, cards and bands. What sits inside
+     another box takes a smaller one, so that the curves run side by side. */
+  --radius-xs: 3px;
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 16px;
 
   /* Text sizes. --font-scale is the reader's own preference. */
   --font-scale: 1;

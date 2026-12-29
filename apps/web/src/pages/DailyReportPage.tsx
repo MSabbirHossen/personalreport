@@ -394,13 +394,13 @@ export const DailyReportPage: React.FC = () => {
                           type="button"
                           aria-current={current ? 'step' : undefined}
                           onClick={() => open(index)}
-                          className={`flex min-h-11 w-full items-center gap-3 text-start text-sm leading-snug lg:px-3.5 lg:py-1.5 ${
+                          className={`flex min-h-11 w-full items-center gap-3 text-start text-sm leading-snug lg:rounded lg:px-3.5 lg:py-1.5 ${
                             current ? 'lg:bg-primary-soft' : 'lg:hover:bg-sheet'
                           }`}
                         >
                           <span
                             aria-hidden
-                            className={`w-full lg:hidden ${current ? 'h-3' : 'h-1.5'} ${
+                            className={`w-full rounded-full lg:hidden ${current ? 'h-3' : 'h-1.5'} ${
                               wrong ? 'bg-alert' : current ? 'bg-flag-red' : answered[index] ? 'bg-primary' : 'bg-rule'
                             }`}
                           />
@@ -452,7 +452,7 @@ export const DailyReportPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="sticky bottom-[var(--dock)] z-20 mt-5 border border-rule-strong bg-sheet p-3 shadow-[0_4px_20px_rgb(8_30_22/18%)] lg:bottom-4">
+            <div className="sticky bottom-[var(--dock)] z-20 mt-5 rounded-lg border border-rule-strong bg-sheet p-3 shadow-[0_4px_20px_rgb(8_30_22/18%)] lg:bottom-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div role="status" className="min-w-0 flex-1 basis-32 text-sm">
                   {save.isError ? (

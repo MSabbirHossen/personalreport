@@ -49,7 +49,7 @@ export const Notice: React.FC<{ tone?: Tone; children: React.ReactNode; action?:
 }) => (
   <div
     role={tone === 'alert' ? 'alert' : 'status'}
-    className={`no-print flex flex-wrap items-center justify-between gap-3 border px-4 py-3 text-sm ${TONES[tone]}`}
+    className={`no-print flex flex-wrap items-center justify-between gap-3 rounded border px-4 py-3 text-sm ${TONES[tone]}`}
   >
     <div className="min-w-0 flex-1 basis-60">{children}</div>
     {action}
@@ -65,7 +65,7 @@ const CHIPS: Record<Tone, string> = {
 
 /** Never colour alone: the words say it, and an icon can repeat it. */
 export const Chip: React.FC<{ tone?: Tone; icon?: LucideIcon; children: React.ReactNode }> = ({ tone = 'neutral', icon: Icon, children }) => (
-  <span className={`inline-flex items-center gap-1.5 whitespace-nowrap border px-2.5 py-0.5 text-xs font-semibold ${CHIPS[tone]}`}>
+  <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-sm border px-2.5 py-0.5 text-xs font-semibold ${CHIPS[tone]}`}>
     {Icon && <Icon className="h-4 w-4 shrink-0" aria-hidden />}
     {children}
   </span>
@@ -145,7 +145,7 @@ export const PasswordInput: React.FC<React.InputHTMLAttributes<HTMLInputElement>
         type="button"
         onClick={() => setVisible(!visible)}
         aria-label={t(visible ? 'common.hidePassword' : 'common.showPassword')}
-        className="absolute inset-y-0 end-0 flex w-11 items-center justify-center text-ink-soft hover:text-ink"
+        className="absolute inset-y-0 end-0 flex w-11 items-center justify-center rounded text-ink-soft hover:text-ink"
       >
         {visible ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
       </button>
@@ -166,14 +166,14 @@ export function Segmented<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <div role="group" aria-label={label} className="inline-flex flex-wrap border border-rule-strong bg-sheet p-0.5">
+    <div role="group" aria-label={label} className="inline-flex flex-wrap rounded border border-rule-strong bg-sheet p-0.5">
       {options.map((option) => (
         <button
           key={option.value}
           type="button"
           aria-pressed={option.value === value}
           onClick={() => onChange(option.value)}
-          className={`min-h-10 px-3 text-sm font-semibold ${option.value === value ? 'bg-primary text-primary-ink' : 'text-ink-soft hover:text-ink'
+          className={`min-h-10 rounded-sm px-3 text-sm font-semibold ${option.value === value ? 'bg-primary text-primary-ink' : 'text-ink-soft hover:text-ink'
             }`}
         >
           {option.label}
@@ -191,7 +191,7 @@ export const MonthPicker: React.FC<{ month: string; onChange: (month: string) =>
 }) => {
   const { t, formatMonthKey } = useLanguage();
   return (
-    <div className="inline-flex items-center border border-rule-strong bg-sheet">
+    <div className="inline-flex items-center rounded border border-rule-strong bg-sheet">
       <button type="button" className="btn btn-icon" aria-label={t('daily.previousMonth')} onClick={() => onChange(addMonths(month, -1))}>
         <ChevronLeft className="rtl-flip h-5 w-5" />
       </button>
