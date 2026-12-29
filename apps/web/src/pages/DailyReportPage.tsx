@@ -452,7 +452,7 @@ export const DailyReportPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="sticky bottom-[calc(5rem+env(safe-area-inset-bottom))] z-20 mt-5 border border-rule-strong bg-sheet p-3 shadow-[0_4px_20px_rgb(8_30_22/18%)] lg:bottom-4">
+            <div className="sticky bottom-[var(--dock)] z-20 mt-5 border border-rule-strong bg-sheet p-3 shadow-[0_4px_20px_rgb(8_30_22/18%)] lg:bottom-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div role="status" className="min-w-0 flex-1 basis-32 text-sm">
                   {save.isError ? (

@@ -14,6 +14,7 @@ import {
   getVisibleNavigationGroups,
   getVisibleMobileNavItems,
   NAVIGATION_ITEMS,
+  openItemIndex,
 } from '../config/navigation.js';
 
 describe('Project-Wide RBAC Navigation & Access Control Quality Gates', () => {
@@ -148,5 +149,17 @@ describe('Project-Wide RBAC Navigation & Access Control Quality Gates', () => {
     const supervisorMobileIds = supervisorMobile.map((m) => m.id);
     assert.ok(supervisorMobileIds.includes('nav-supervisor-dashboard'));
     assert.ok(!supervisorMobileIds.includes('nav-daily-report'));
+  });
+
+  test('openItemIndex finds the tab of a page, of a page below it, or none', () => {
+    const openId = (roles: SystemRole[], path: string) => {
+      const items = getVisibleMobileNavItems(roles);
+      return items[openItemIndex(items, path)]?.id;
+    };
+    assert.equal(openId(['student'], '/app/reports/monthly-plan'), 'nav-monthly-plan');
+    assert.equal(openId(['supervisor'], '/supervisor/reports/123'), 'nav-supervisor-dashboard');
+    assert.equal(openId(['supervisor'], '/supervisor/students/123/reports'), 'nav-supervisor-dashboard');
+    assert.equal(openId(['student'], '/app/profile'), undefined);
+    assert.equal(openId(['student'], '/app/advice-archive'), undefined);
   });
 });

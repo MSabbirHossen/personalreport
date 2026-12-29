@@ -2,7 +2,8 @@ import React, { Suspense, useEffect, useRef } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext.js';
 import { Loading } from '../ui.js';
-import { MobileHeader, MobileNav } from './MobileNav.js';
+import { BottomNav } from './BottomNav.js';
+import { MobileHeader } from './MobileNav.js';
 import { Sidebar } from './Sidebar.js';
 
 export const AppLayout: React.FC = () => {
@@ -32,13 +33,13 @@ export const AppLayout: React.FC = () => {
         ref={main}
         id="main"
         tabIndex={-1}
-        className="mx-auto min-h-dvh w-full min-w-0 max-w-6xl flex-1 px-4 pb-28 pt-6 outline-none sm:px-6 lg:px-10 lg:pb-12 lg:pt-10 print:min-h-0 print:max-w-none print:p-0"
+        className="mx-auto min-h-dvh w-full min-w-0 max-w-6xl flex-1 px-4 pb-[calc(var(--nav-clear)+1.5rem)] pt-6 outline-none sm:px-6 lg:px-10 lg:pb-12 lg:pt-10 print:min-h-0 print:max-w-none print:p-0"
       >
         <Suspense fallback={<Loading />}>
           <Outlet />
         </Suspense>
       </main>
-      <MobileNav />
+      <BottomNav />
     </div>
   );
 };

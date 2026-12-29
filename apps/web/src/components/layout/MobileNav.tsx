@@ -1,9 +1,7 @@
 import React, { useState } from 'react';
-import { Link, NavLink } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Bell, Menu } from 'lucide-react';
-import { useAuth } from '../../context/AuthContext.js';
 import { useLanguage } from '../../context/LanguageContext.js';
-import { getVisibleMobileNavItems } from '../../config/navigation.js';
 import { useUnreadCount } from '../../lib/useUnreadCount.js';
 import { BPSReportLogo } from '../common/BPSReportLogo.js';
 import { Dialog } from '../ui.js';
@@ -33,34 +31,5 @@ export const MobileHeader: React.FC = () => {
         <NavigationList onNavigate={() => setOpen(false)} />
       </Dialog>
     </header>
-  );
-};
-
-export const MobileNav: React.FC = () => {
-  const { user } = useAuth();
-  const { t } = useLanguage();
-  return (
-    <nav
-      aria-label={t('nav.main')}
-      className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-rule bg-sheet pb-[env(safe-area-inset-bottom)] lg:hidden"
-    >
-      <ul className="mx-auto flex max-w-xl">
-        {getVisibleMobileNavItems(user?.roles ?? []).map((item) => (
-          <li key={item.id} className="min-w-0 flex-1">
-            <NavLink
-              to={item.href}
-              className={({ isActive }: { isActive: boolean }) =>
-                `flex h-[4.5rem] flex-col items-center justify-center gap-0.5 border-t-[3px] px-0.5 text-center text-2xs leading-[1.25] -outline-offset-2 ${
-                  isActive ? 'border-primary font-bold text-primary' : 'border-transparent text-ink-soft'
-                }`
-              }
-            >
-              <item.icon className="h-5 w-5 shrink-0" aria-hidden />
-              <span className="line-clamp-2 pb-0.5">{t(item.labelKey)}</span>
-            </NavLink>
-          </li>
-        ))}
-      </ul>
-    </nav>
   );
 };

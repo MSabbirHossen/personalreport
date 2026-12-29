@@ -13,6 +13,11 @@
   :root {
     /* Zero except under a phone's status bar, in the app or when installed from the browser */
     --safe-top: env(safe-area-inset-top, 0px);
+    /* The bottom bar, and the height at which nothing is under its raised circle any more */
+    --nav-height: calc(72px + env(safe-area-inset-bottom, 0px));
+    --nav-clear: calc(var(--nav-height) + 23px);
+    /* Where a bar that stays on screen comes to rest */
+    --dock: calc(var(--nav-clear) + 6px);
   }
 
   html {
@@ -231,6 +236,76 @@
     padding-left: calc(0.75rem + env(safe-area-inset-left, 0px));
   }
 
+  /* The bottom bar. BottomNav.tsx moves the dip and the circle */
+  .nav-tab {
+    position: relative;
+    display: block;
+    height: 72px;
+    padding: 11px 2px 0;
+    text-align: center;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+
+  /* The half of the circle above the bar belongs to the open tab, for taps and drags */
+  .nav-tab[aria-current]::before {
+    content: '';
+    position: absolute;
+    top: -23px;
+    left: calc(50% - 23px);
+    width: 46px;
+    height: 46px;
+  }
+
+  .nav-tab-icon {
+    display: block;
+    width: 24px;
+    height: 24px;
+    margin: 0 auto;
+    opacity: 0.85;
+    /* Comes back once the dip has moved on */
+    transition: transform 150ms ease-out, opacity 150ms linear 160ms;
+  }
+
+  .nav-tab:active .nav-tab-icon {
+    transform: translateY(-3px) scale(1.1);
+  }
+
+  .nav-tab-label {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    margin-top: 4px;
+    padding-bottom: 2px;
+    /* Follows the reader's text size as far as two lines fit in the bar */
+    font-size: min(calc(0.75rem * var(--font-scale)), 13px);
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+    opacity: 0.85;
+  }
+
+  .nav-tab[data-lit] .nav-tab-icon {
+    opacity: 0;
+    transition-delay: 0ms;
+  }
+
+  .nav-tab[data-lit] .nav-tab-label {
+    opacity: 1;
+  }
+
+  /* Around the label, as the dip takes the green away from behind the icon */
+  .nav-tab:focus-visible {
+    outline: none;
+  }
+
+  .nav-tab:focus-visible .nav-tab-label {
+    outline: 2px solid var(--flag-ink);
+    outline-offset: -1px;
+    opacity: 1;
+  }
+
   /* Rows on ruled paper */
   .ruled > * + * {
     border-top: 1px solid var(--rule);
@@ -266,6 +341,15 @@
   .drawer::backdrop {
     background: rgb(8 30 22 / 55%);
   }
+}
+
+/* The on-screen keyboard needs the room (lib/keyboard.ts) */
+:root[data-keyboard] {
+  --dock: 0.5rem;
+}
+
+:root[data-keyboard] .bottom-nav {
+  display: none;
 }
 
 [dir="rtl"] .drawer {
@@ -368,6 +452,7 @@
     scroll-behavior: auto !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+    transition-delay: 0s !important;
     transition-duration: 0.01ms !important;
   }
 }

@@ -23,6 +23,8 @@ export interface NavigationItem {
   id: string;
   labelKey: string;
   href: string;
+  /** Every address under this belongs to the item, when that is more than its own page */
+  section?: string;
   icon: React.ElementType;
   requiredPermissions?: Permission[];
   requiredRoles?: SystemRole[];
@@ -91,6 +93,7 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
     id: 'nav-supervisor-dashboard',
     labelKey: 'nav.review',
     href: '/supervisor/dashboard',
+    section: '/supervisor',
     icon: ClipboardCheck,
     requiredPermissions: [PERMISSIONS.SUPERVISOR_DASHBOARD_READ],
     group: 'supervisor',
@@ -265,3 +268,9 @@ export function getVisibleMobileNavItems(userRoles: SystemRole[]): NavigationIte
   return visible.slice(0, 5);
 }
 
+/**
+ * Which of the items the address belongs to, or -1. A page below an item counts as that item.
+ */
+export function openItemIndex(items: NavigationItem[], pathname: string): number {
+  return items.findIndex(({ href, section = href }) => pathname === section || pathname.startsWith(`${section}/`));
+}
