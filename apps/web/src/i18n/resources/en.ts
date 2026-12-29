@@ -124,6 +124,8 @@ export const en = {
     noMembershipTitle: 'You are not in an organization yet',
     noMembershipBody: 'Ask your organization administrator to invite {email}. Open the invitation link they send you, then this page will show your reports.',
     checkAgain: 'Check again',
+    suspendedTitle: 'Your access is suspended',
+    suspendedBody: 'An administrator of your organization has paused your access. Your reports are kept. Contact them to have it restored.',
     unreachableTitle: 'Could not load your account',
   },
   errors: {

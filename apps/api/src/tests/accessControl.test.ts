@@ -215,4 +215,36 @@ describe('Access control regressions', () => {
     assert.equal((await save('2026-10-01', { quran_time: 10 })).status, 200);
     assert.equal((await call('/monthly-outcomes/2026-13/submit', 's@x.example', send('POST'))).status, 400);
   });
+
+  test('a suspended member is told so, and a newcomer is not', async () => {
+    await addMember('paused@x.example', ['student'], 'suspended');
+    const paused = (await call('/me', 'paused@x.example')).body.user;
+    assert.equal(paused.suspended, true);
+    assert.deepEqual(paused.roles, []);
+    assert.equal((await call('/me', 'new@x.example')).body.user.suspended, false);
+  });
+
+  test('one open invitation per email; cancelling or expiry allows another', async () => {
+    await addMember('admin@x.example', ['org_admin']);
+    const invite = () => call('/organization/invitations', 'admin@x.example', send('POST', { email: 'New@x.example', role: 'student' }));
+    const first = await invite();
+    assert.equal(first.status, 200);
+    assert.equal((await invite()).body.code, 'ALREADY_INVITED');
+    await call(`/organization/invitations/${first.body.invitation.id}`, 'admin@x.example', send('DELETE'));
+    assert.equal((await invite()).status, 200);
+    await db.collection('invitations').updateMany({ status: 'pending' }, { $set: { expiresAt: '2020-01-01T00:00:00.000Z' } });
+    assert.equal((await invite()).status, 200);
+  });
+
+  test('the supervisor dashboard counts reviews by when they were made', async () => {
+    const studentId = await addMember('s@x.example', ['student']);
+    const supervisorId = await addMember('sup@x.example', ['supervisor']);
+    await db.collection('supervisorAssignments').insertOne({ orgId: ORG, studentId, supervisorId, status: 'active' });
+    const report = (monthKey: string, reviewedAt: string) =>
+      db.collection('monthlyOutcomes').insertOne({ orgId: ORG, studentId, monthKey, status: 'acknowledged', reviewedAt });
+    await report('2020-01', new Date().toISOString());
+    await report('2020-02', '2020-03-01T00:00:00.000Z');
+    const { summary } = (await call('/supervisor/dashboard', 'sup@x.example')).body;
+    assert.equal(summary.acknowledgedThisMonthCount, 1);
+  });
 });

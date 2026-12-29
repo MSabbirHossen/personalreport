@@ -25,6 +25,8 @@ export interface AuthUser {
   roles: SystemRole[];
   orgId?: string;
   profile?: Record<string, string>;
+  /** Was a member, until an administrator suspended them */
+  suspended?: boolean;
 }
 
 /** `failed` means signed in, but the server could not say who this is or what they may do. */

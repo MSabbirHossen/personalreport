@@ -125,6 +125,8 @@ export const ar: TranslationSchema = {
     noMembershipTitle: 'لست ضمن أي مؤسسة بعد',
     noMembershipBody: 'اطلب من مسؤول مؤسستك دعوة {email}. افتح رابط الدعوة الذي يرسله إليك وستظهر تقاريرك هنا.',
     checkAgain: 'تحقق مجددًا',
+    suspendedTitle: 'تم إيقاف وصولك',
+    suspendedBody: 'أوقف أحد مسؤولي مؤسستك وصولك مؤقتًا. تقاريرك محفوظة. تواصل معه لاستعادة الوصول.',
     unreachableTitle: 'تعذّر تحميل حسابك',
   },
   errors: {

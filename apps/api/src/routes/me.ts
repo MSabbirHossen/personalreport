@@ -21,6 +21,10 @@ meRouter.get('/', async (req: AuthenticatedRequest, res: Response) => {
       return;
     }
 
+    // Suspended members have no active membership either, but need a different answer than newcomers
+    const suspended =
+      !user.orgId && Boolean(await db.collection('memberships').findOne({ userId: user.userId, status: 'suspended' }));
+
     res.json({
       user: {
         id: userRecord._id.toString(),
@@ -33,6 +37,7 @@ meRouter.get('/', async (req: AuthenticatedRequest, res: Response) => {
         roles: user.roles,
         permissions: user.permissions || [],
         orgId: user.orgId,
+        suspended,
         emailVerified: Boolean(req.emailVerified),
       },
     });
