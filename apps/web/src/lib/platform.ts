@@ -18,6 +18,8 @@ async function clearExports(): Promise<void> {
 export async function printPage(): Promise<void> {
   if (!IS_APP) return window.print();
   const { Printer } = await import('@capgo/capacitor-printer');
+  // The phone's print sheet does not announce itself as a browser does
+  window.dispatchEvent(new Event('beforeprint'));
   await Printer.printWebView({ name: document.title });
 }
 

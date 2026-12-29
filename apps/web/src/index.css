@@ -431,8 +431,108 @@
   transform: scaleX(-1);
 }
 
-.print-only {
+:root {
+  /* Browsers print no border thinner than 0.75pt. Two neighbours' shadows meet as one 0.3pt line */
+  --hairline: 0 0 0 0.15pt #000000;
+}
+
+.print-only,
+.print-sheet {
   display: none;
+}
+
+/*
+ * A monthly page on paper. Sizes are in em, so that one number, --fit, can bring the whole sheet
+ * down to a single A4 page (components/PrintParts.tsx). Kept outside @media print to be measurable.
+ */
+.print-sheet {
+  /* Room for the outer lines */
+  padding: 2px;
+  /* The width of the page. An iPhone lays pages out narrower, then shrinks them to fit this */
+  width: 186mm;
+  font-size: calc(11pt * var(--fit, 1));
+  line-height: 1.4;
+  color: #000000;
+}
+
+.print-sheet[data-measuring] {
+  display: block;
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+}
+
+.print-sheet * {
+  color: #000000;
+  font-size: inherit;
+}
+
+.print-sheet header {
+  margin-bottom: 0.8em;
+}
+
+.print-sheet h1 {
+  font-size: 1.5em;
+  font-weight: 700;
+}
+
+.print-sheet .sheet {
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+}
+
+.print-sheet table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  /* The outer line has no neighbour to make up its other half */
+  box-shadow: 0 0 0 0.3pt #000000;
+}
+
+.print-sheet th,
+.print-sheet td {
+  /* Also the column that small screens leave out */
+  display: table-cell;
+  padding: 0.2em 0.5em;
+  border: 0;
+  box-shadow: var(--hairline);
+}
+
+.print-sheet th {
+  text-align: start;
+}
+
+.print-sheet td {
+  text-align: end;
+}
+
+.print-sheet dl {
+  margin-top: 0.8em;
+}
+
+.print-sheet dt {
+  font-weight: 700;
+}
+
+.print-sheet dd {
+  margin: 0 0 0.6em;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+.print-signatures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5em;
+  padding-top: 4em;
+  text-align: center;
+}
+
+.print-signatures p {
+  border-top: 0.5pt solid #000000;
+  padding-top: 0.3em;
 }
 
 @page {
@@ -467,6 +567,8 @@
     padding: 0;
   }
 
+  /* And wrappers with nothing left in them, whose margins could push out an empty page */
+  main > :has(> .no-print:only-child),
   .no-print,
   body::before {
     display: none !important;
@@ -480,27 +582,72 @@
     page: wide;
   }
 
-  /* 32 columns have to share one landscape page */
+  .print-sheet {
+    display: block;
+  }
+
+  /*
+   * 34 columns share one landscape page. Each is at least as wide as its longest word, so no word
+   * is cut in two, and what is left over is shared out.
+   */
   .print-wide table {
-    table-layout: fixed;
-    font-size: 5.5pt;
-    line-height: 1.2;
-    overflow-wrap: anywhere;
+    box-shadow: 0 0 0 0.3pt #000000;
+    font-size: 6pt;
+    line-height: 1.25;
+  }
+
+  /* English words are longer */
+  .print-wide:lang(en) table {
+    font-size: 4.7pt;
+  }
+
+  .print-wide .sheet {
+    padding: 2px;
+    border: 0;
+    border-radius: 0;
   }
 
   .print-wide button {
     min-height: 0;
     padding: 0;
     text-decoration: none;
-    white-space: normal;
   }
 
   .print-wide th,
   .print-wide td {
     position: static !important;
     min-width: 0 !important;
-    padding: 1.5pt !important;
-    border: 0.5pt solid #999999;
+    padding: 1.5pt 1pt !important;
+    border: 0 !important;
+    box-shadow: var(--hairline);
+  }
+
+  /* With this height 31 days fill the page */
+  .print-wide td {
+    height: 13pt;
+    overflow-wrap: break-word;
+  }
+
+  /* Without the coloured backgrounds, which printers leave out, only black can be read */
+  .print-wide th,
+  .print-wide button {
+    background: none !important;
+    color: #000000 !important;
+  }
+
+  /* An iPhone may print this on an upright page, and shrinks a wide table only so far */
+  @supports (-webkit-touch-callout: none) {
+    .print-wide table {
+      font-size: 5.4pt;
+    }
+
+    .print-wide:lang(en) table {
+      font-size: 4.2pt;
+    }
+
+    .print-wide td {
+      height: 11.5pt;
+    }
   }
 
   .print-flow {

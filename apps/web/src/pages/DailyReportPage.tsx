@@ -17,7 +17,7 @@ import { UnsavedGuard } from '../components/UnsavedGuard.js';
 import { ErrorState, Loading, MonthPicker, PageHeader, Segmented } from '../components/ui.js';
 import { errorKey } from '../lib/errors.js';
 import { addDays, daysOfMonth, isDateKey, todayKey } from '../lib/dates.js';
-import { ALL_METRICS, answeredSections, GROUPS, isAnswered, SECTION_COUNT, sectionsFilled, Values, metricLabel, unitSuffix } from '../lib/metrics.js';
+import { ALL_METRICS, answeredSections, columnTotal, GROUPS, isAnswered, SECTION_COUNT, sectionsFilled, Values, metricLabel, unitSuffix } from '../lib/metrics.js';
 import { printPage } from '../lib/platform.js';
 
 const CONFIRMED_ID = 'routine_report_confirmed';
@@ -166,6 +166,13 @@ const MonthGrid: React.FC<{ month: string; reports: Record<string, any>; onOpen:
   const { t, locale, formatNumber, formatDate, formatDuration, formatMonthKey } = useLanguage();
   const { user } = useAuth();
   const today = todayKey();
+  const days = daysOfMonth(month);
+
+  const showTotal = (metric: MetricDefinition) => {
+    const total = columnTotal(metric, days.map((day) => reports[day]?.values));
+    if (total === null) return '';
+    return metric.type === 'duration_minutes' ? formatDuration(total) : formatNumber(total);
+  };
 
   const show = (metric: MetricDefinition, value: any) => {
     if (!isAnswered(value)) return '';
@@ -184,7 +191,7 @@ const MonthGrid: React.FC<{ month: string; reports: Record<string, any>; onOpen:
         <table className="w-full border-separate border-spacing-0 text-xs">
           <thead>
             <tr>
-              <th scope="col" className="sticky start-0 top-0 z-20 border-e border-flag-ink/40 bg-flag-bd p-2 text-start text-flag-ink">
+              <th scope="col" className="sticky start-0 top-0 z-20 border-e border-flag-ink/40 bg-flag-bd p-2 text-center align-bottom text-flag-ink">
                 {t('common.date')}
               </th>
               {ALL_METRICS.map((metric) => (
@@ -193,33 +200,46 @@ const MonthGrid: React.FC<{ month: string; reports: Record<string, any>; onOpen:
                   scope="col"
                   className="sticky top-0 z-10 min-w-28 border-e border-flag-ink/40 bg-flag-bd p-2 align-bottom font-semibold text-flag-ink"
                 >
-                  {metricLabel(metric, locale)}
+                  {/* A slash stays with the word before it, never alone on a line */}
+                  {metricLabel(metric, locale).replace(/ \//g, '\u00a0/')}
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {daysOfMonth(month).map((day) => (
+            {days.map((day) => (
               <tr key={day} className="group">
                 <th scope="row" className="sticky start-0 z-10 border-b border-e border-b-rule border-e-rule-strong bg-sheet p-0 group-hover:bg-sheet-muted">
                   <button
                     type="button"
                     disabled={day > today}
                     onClick={() => onOpen(day)}
-                    className={`min-h-9 w-full whitespace-nowrap px-2 text-start font-semibold -outline-offset-2 disabled:text-ink-soft ${
+                    aria-label={formatDate(day, { day: 'numeric', month: 'long' })}
+                    className={`min-h-9 w-full whitespace-nowrap px-2 text-center font-semibold tabular-nums -outline-offset-2 disabled:text-ink-soft ${
                       day === today ? 'bg-alert text-sheet' : 'text-primary underline underline-offset-2 disabled:no-underline'
                     }`}
                   >
-                    {formatDate(day, { day: 'numeric', month: 'short' })}
+                    {formatNumber(Number(day.slice(8)))}
                   </button>
                 </th>
                 {ALL_METRICS.map((metric) => (
-                  <td key={metric.id} className="max-w-40 truncate border-b border-e border-rule p-2 text-center tabular-nums group-hover:bg-sheet-muted print:whitespace-normal">
+                  <td key={metric.id} className={`max-w-40 truncate border-b border-e border-rule p-2 text-center tabular-nums group-hover:bg-sheet-muted ${metric.type === 'text' ? 'print:whitespace-normal' : ''}`}>
                     {show(metric, reports[day]?.values?.[metric.id])}
                   </td>
                 ))}
               </tr>
             ))}
+            {/* Not a tfoot, which would be repeated at the foot of every printed page */}
+            <tr className="font-semibold">
+              <th scope="row" className="sticky bottom-0 start-0 z-20 border-e border-t border-rule-strong bg-primary-soft p-2 text-center">
+                {t('daily.total')}
+              </th>
+              {ALL_METRICS.map((metric) => (
+                <td key={metric.id} className="sticky bottom-0 z-10 whitespace-nowrap border-e border-t border-e-rule border-t-rule-strong bg-primary-soft p-2 text-center tabular-nums">
+                  {showTotal(metric)}
+                </td>
+              ))}
+            </tr>
           </tbody>
         </table>
       </div>
@@ -305,31 +325,34 @@ export const DailyReportPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <PageHeader title={t('daily.title')} band={view === 'day'}>
-        <Segmented
-          label={t('daily.title')}
-          value={view}
-          onChange={(next) => go({ view: next })}
-          options={[
-            { value: 'day', label: t('daily.oneDay') },
-            { value: 'month', label: t('daily.wholeMonth') },
-          ]}
-        />
-        <MonthPicker
-          month={month}
-          onChange={(next) => {
-            const days = daysOfMonth(next);
-            const last = days[days.length - 1];
-            go({ date: last > today ? today : last });
-          }}
-        />
-        {view === 'month' && (
-          <button type="button" className="btn btn-quiet" onClick={printPage}>
-            <Printer className="h-5 w-5" aria-hidden />
-            {t('common.print')}
-          </button>
-        )}
-      </PageHeader>
+      {/* The month's sheet has its own heading; this one would take a page to itself */}
+      <div className={view === 'month' ? 'no-print' : undefined}>
+        <PageHeader title={t('daily.title')} band={view === 'day'}>
+          <Segmented
+            label={t('daily.title')}
+            value={view}
+            onChange={(next) => go({ view: next })}
+            options={[
+              { value: 'day', label: t('daily.oneDay') },
+              { value: 'month', label: t('daily.wholeMonth') },
+            ]}
+          />
+          <MonthPicker
+            month={month}
+            onChange={(next) => {
+              const days = daysOfMonth(next);
+              const last = days[days.length - 1];
+              go({ date: last > today ? today : last });
+            }}
+          />
+          {view === 'month' && (
+            <button type="button" className="btn btn-quiet" onClick={printPage}>
+              <Printer className="h-5 w-5" aria-hidden />
+              {t('common.print')}
+            </button>
+          )}
+        </PageHeader>
+      </div>
 
       {query.isPending ? (
         <Loading />

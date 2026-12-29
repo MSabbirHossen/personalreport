@@ -214,6 +214,7 @@ export const bn: TranslationSchema = {
     change: 'পার্থক্য',
     noDayBefore: 'আগের দিনের কোনো রিপোর্ট নেই।',
     gridHint: 'কোনো দিন খুলতে সেটি বেছে নিন।',
+    total: 'টোটাল',
     sections: 'রিপোর্টের অংশ',
   },
   plan: {
