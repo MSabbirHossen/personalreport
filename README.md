@@ -1,10 +1,94 @@
 # BPS Report
 
+<img src="apps/web/public/favicon.svg" alt="BPS Report logo" width="88">
+
 A personal daily and monthly report book for students, with review by their supervisors. Bangla first, also in English and Arabic (right to left).
+
+**Live site:** https://personalreport-iota.vercel.app
 
 - **Students** fill in a daily report, set monthly targets, and submit a monthly report whose totals come from the daily ones.
 - **Supervisors** see submitted reports of the students assigned to them, approve or return them, and write advice.
 - **Administrators** invite people, change roles, suspend access, assign supervisors and read the activity log.
+
+## Contents
+
+- [Screenshots](#screenshots)
+  - [Home page, light and dark](#home-page-light-and-dark)
+  - [Phone apps](#phone-apps)
+  - [More of the website](#more-of-the-website)
+- [What is in here](#what-is-in-here)
+- [Try it without any setup](#try-it-without-any-setup)
+- [Run it locally](#run-it-locally)
+- [Check a change](#check-a-change)
+- [Rules worth knowing](#rules-worth-knowing)
+- [License](#license)
+
+## Screenshots
+
+All names and figures are made up.
+
+### Home page, light and dark
+
+<table>
+  <tr>
+    <th>Light</th>
+    <th>Dark</th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/web-home-light.png" alt="Home page in Bangla, light theme: today's report and the month calendar" width="440"></td>
+    <td><img src="docs/screenshots/web-home-dark.png" alt="The same home page in the dark theme" width="440"></td>
+  </tr>
+</table>
+
+### Phone apps
+
+<table>
+  <tr>
+    <th>iPhone, home</th>
+    <th>iPhone, daily report</th>
+    <th>Android, home</th>
+    <th>Android, monthly report</th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/iphone-home-light.png" alt="iPhone app home page in the light theme" width="210"></td>
+    <td><img src="docs/screenshots/iphone-daily.png" alt="iPhone app daily report form" width="210"></td>
+    <td><img src="docs/screenshots/android-home-dark.png" alt="Android app home page in the dark theme" width="210"></td>
+    <td><img src="docs/screenshots/android-monthly-report.png" alt="Android app monthly report in English" width="210"></td>
+  </tr>
+</table>
+
+### More of the website
+
+<table>
+  <tr>
+    <th>Daily report</th>
+    <th>Monthly report</th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/web-daily.png" alt="Daily report form in English" width="440"></td>
+    <td><img src="docs/screenshots/web-monthly-report.png" alt="Monthly report with targets and totals, dark theme" width="440"></td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <th>Supervisor: reports to review</th>
+    <th>Administrator: people</th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/web-supervisor.png" alt="Supervisor page listing submitted reports" width="440"></td>
+    <td><img src="docs/screenshots/web-members.png" alt="Administrator page listing members, dark theme" width="440"></td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <th>Arabic, right to left</th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/web-home-arabic.png" alt="Home page in Arabic, laid out right to left" width="440"></td>
+  </tr>
+</table>
 
 ## What is in here
 
