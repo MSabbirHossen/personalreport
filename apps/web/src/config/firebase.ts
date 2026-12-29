@@ -5,6 +5,7 @@ import {
   indexedDBLocalPersistence,
   GoogleAuthProvider,
   signInWithPopup,
+  signInWithCredential,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   sendEmailVerification,
@@ -42,8 +43,10 @@ if (firebaseConfig.apiKey && firebaseConfig.apiKey !== 'AIzaSy...') {
 
 export {
   auth,
+  GoogleAuthProvider,
   googleProvider,
   signInWithPopup,
+  signInWithCredential,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   sendEmailVerification,

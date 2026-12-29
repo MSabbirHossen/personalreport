@@ -2,21 +2,9 @@ import React, { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext.js';
 import { todayKey } from '../../lib/dates.js';
-import { Disc } from '../Flag.js';
+import { Disc, StarStrip } from '../Flag.js';
 import { BPSReportLogo } from '../common/BPSReportLogo.js';
 import { LanguagePicker } from '../Preferences.js';
-
-/** Eight-pointed stars, as on tiles and doors across the Muslim world. */
-const StarStrip: React.FC = () => (
-  <svg aria-hidden className="h-full w-full" fill="none" stroke="var(--flag-ink)" strokeWidth="1.5" strokeOpacity=".7">
-    <defs>
-      <pattern id="stars" width="72" height="72" patternUnits="userSpaceOnUse" x="6">
-        <path d="M36 6l9 9h12v12l9 9-9 9v12H45l-9 9-9-9H15V45l-9-9 9-9V15h12zM36 22l14 14-14 14-14-14z" />
-      </pattern>
-    </defs>
-    <rect width="100%" height="100%" fill="url(#stars)" stroke="none" />
-  </svg>
-);
 
 export const AuthFrame: React.FC<{ title: string; subtitle?: string; children: React.ReactNode }> = ({ title, subtitle, children }) => {
   const { t, formatNumber } = useLanguage();

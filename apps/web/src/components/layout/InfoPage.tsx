@@ -6,12 +6,15 @@ import { BPSReportLogo } from '../common/BPSReportLogo.js';
 import { LanguagePicker } from '../Preferences.js';
 import { PageHeader } from '../ui.js';
 
-/** Reading page, open to everyone. Inside the app the normal navigation is already around it. */
-export const InfoPage: React.FC<{ title: string; intro?: string; children: React.ReactNode }> = ({ title, intro, children }) => {
+/**
+ * Reading page, open to everyone. Inside the app the normal navigation is already around it.
+ * `band` is for a page that opens with a flag band and uses the full width.
+ */
+export const InfoPage: React.FC<{ title: string; band?: boolean; children: React.ReactNode }> = ({ title, band, children }) => {
   const { t } = useLanguage();
   const body = (
-    <div className="max-w-2xl space-y-8">
-      <PageHeader title={title} subtitle={intro} />
+    <div className={band ? 'space-y-6' : 'max-w-2xl space-y-8'}>
+      <PageHeader band={band} title={title} />
       {children}
     </div>
   );

@@ -17,7 +17,8 @@
     "@capacitor/filesystem": "^9.0.0",
     "@capacitor/ios": "^9.2.1",
     "@capacitor/share": "^9.0.3",
-    "@capgo/capacitor-printer": "^9.0.2"
+    "@capgo/capacitor-printer": "^9.0.2",
+    "@capgo/capacitor-social-login": "^9.0.3"
   },
   "devDependencies": {
     "@capacitor/cli": "^9.2.1"

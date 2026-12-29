@@ -3,7 +3,7 @@
  * --demo uses made-up data from the demo API on this computer (`npm run api:demo`) and never talks to Firebase.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const root = join(import.meta.dirname, '..');
@@ -29,7 +29,21 @@ if (demo) {
   }
 }
 
+const GOOGLE_IDS = ['VITE_GOOGLE_WEB_CLIENT_ID', 'VITE_GOOGLE_IOS_CLIENT_ID'];
+const googleIds = GOOGLE_IDS.map((name) => (demo ? '' : (process.env[name] ?? '').trim()));
+if (googleIds.some(Boolean) && !googleIds.every((id) => /^[\w-]+\.apps\.googleusercontent\.com$/.test(id))) {
+  console.error(`${GOOGLE_IDS.join(' and ')} must both be set in apps/mobile/.env, each ending in .apps.googleusercontent.com, or both left empty.`);
+  process.exit(1);
+}
+GOOGLE_IDS.forEach((name, i) => (env[name] = googleIds[i]));
+
+// An iPhone app must own the client id written backwards as an address, or Google's SDK stops the app
+const iosGoogle = join(root, 'ios/App/Google.local.xcconfig');
+if (googleIds[1]) writeFileSync(iosGoogle, `GOOGLE_URL_SCHEME = ${googleIds[1].split('.').reverse().join('.')}\n`);
+else rmSync(iosGoogle, { force: true });
+
 const run = (command, args, cwd) => execFileSync(command, args, { cwd, env, stdio: 'inherit' });
 run('npx', ['vite', 'build', '--mode', demo ? 'demo' : 'production', '--outDir', join(root, 'www'), '--emptyOutDir'], web);
 run('npx', ['cap', 'sync'], root);
 if (demo) console.log('\nThis is the DEMO build. Run "npm run build:app" before making a release.');
+else if (!googleIds[0]) console.log('\nGoogle sign-in is left out: no Google client ids in apps/mobile/.env. See README.md.');

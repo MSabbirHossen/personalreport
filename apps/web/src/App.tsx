@@ -18,6 +18,7 @@ const MonthlyPlanPage = lazy(() => import('./pages/MonthlyPlanPage.js').then((m)
 const MonthlyOutcomePage = lazy(() => import('./pages/MonthlyOutcomePage.js').then((m) => ({ default: m.MonthlyOutcomePage })));
 const AdvicePage = lazy(() => import('./pages/AdvicePage.js').then((m) => ({ default: m.AdvicePage })));
 const ProfilePage = lazy(() => import('./pages/ProfilePage.js').then((m) => ({ default: m.ProfilePage })));
+const SettingsPage = lazy(() => import('./pages/SettingsPage.js').then((m) => ({ default: m.SettingsPage })));
 const LoginPage = lazy(() => import('./pages/LoginPage.js').then((m) => ({ default: m.LoginPage })));
 const RegisterPage = lazy(() => import('./pages/RegisterPage.js').then((m) => ({ default: m.RegisterPage })));
 const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage.js').then((m) => ({ default: m.ForgotPasswordPage })));
@@ -82,6 +83,7 @@ const router = createBrowserRouter(
           {guarded('/app/advice', PERMISSIONS.ADVICE_READ_OWN, <AdvicePage />)}
           {guarded('/app/notifications', PERMISSIONS.NOTIFICATIONS_READ_OWN, <NotificationsPage />)}
           {guarded('/app/profile', PERMISSIONS.PROFILE_READ_OWN, <ProfilePage />)}
+          {guarded('/app/settings', PERMISSIONS.PROFILE_READ_OWN, <SettingsPage />)}
           <Route path="/app/developer" element={<DeveloperInfoPage />} />
 
           <Route path="/supervisor" element={<Navigate to="/supervisor/dashboard" replace />} />

@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
+import { ArrowUpRight, Facebook, Github, Globe, GraduationCap, Instagram, Code2, Linkedin, LucideIcon, Mail, MessageCircle, Send, Youtube } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext.js';
+import { BandText, FlagBand, Monogram } from '../components/Flag.js';
 import { InfoPage, InfoSection } from '../components/layout/InfoPage.js';
-import { Field } from '../components/ui.js';
+import { Chip, Field } from '../components/ui.js';
 
 export interface SocialLinkItem {
   name: string;
@@ -34,62 +36,113 @@ export const SOCIAL_LINKS: SocialLinkItem[] = [
   { name: 'Part-time Coder', category: 'Ventures', link: null, isUpcoming: true },
 ];
 
-const CATEGORIES: [SocialLinkItem['category'], string][] = [
-  ['Direct Chat', 'developer.directChat'],
-  ['Platforms', 'developer.platforms'],
-  ['Ventures', 'developer.ventures'],
-];
+const WHATSAPP = 'https://wa.me/8801773511874';
+
+const ICONS: Record<string, LucideIcon> = {
+  WhatsApp: MessageCircle,
+  Telegram: Send,
+  Email: Mail,
+  Portfolio: Globe,
+  LinkedIn: Linkedin,
+  YouTube: Youtube,
+  GitHub: Github,
+  Facebook,
+  Instagram,
+  'Exploratory Training Academy': GraduationCap,
+  'Part-time Coder': Code2,
+};
+
+const Contact: React.FC<{ item: SocialLinkItem }> = ({ item }) => {
+  const { t } = useLanguage();
+  const Icon = ICONS[item.name] ?? Globe;
+  const body = (
+    <>
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded bg-primary-soft text-primary">
+        <Icon className="h-5 w-5" aria-hidden />
+      </span>
+      <span className="min-w-0 flex-1">
+        <bdi className="block font-semibold">{item.name}</bdi>
+        {item.link && (
+          <bdi dir="ltr" className="block text-xs text-ink-soft [overflow-wrap:anywhere]">
+            {item.handle ?? new URL(item.link).host}
+          </bdi>
+        )}
+      </span>
+      {item.link ? <ArrowUpRight className="rtl-flip h-4 w-4 shrink-0 text-primary" aria-hidden /> : <Chip>{t('developer.comingSoon')}</Chip>}
+    </>
+  );
+  const shape = 'sheet flex min-h-[4.5rem] flex-wrap items-center gap-3 p-3';
+  return item.link ? (
+    <a href={item.link} className={`${shape} !flex-nowrap hover:bg-sheet-muted`} {...(item.isEmail ? {} : { target: '_blank', rel: 'noopener noreferrer' })}>
+      {body}
+    </a>
+  ) : (
+    <div className={shape}>{body}</div>
+  );
+};
+
+const Contacts: React.FC<{ title: string; category: SocialLinkItem['category']; stacked?: boolean }> = ({ title, category, stacked }) => (
+  <InfoSection title={title}>
+    <ul className={`grid gap-3 ${stacked ? '' : 'sm:grid-cols-2 xl:grid-cols-3'}`}>
+      {SOCIAL_LINKS.filter((item) => item.category === category).map((item) => (
+        <li key={item.name} className={`min-w-0 ${stacked ? '' : 'sm:last:odd:col-span-2 xl:last:odd:col-span-1'}`}>
+          <Contact item={item} />
+        </li>
+      ))}
+    </ul>
+  </InfoSection>
+);
 
 export const DeveloperInfoPage: React.FC = () => {
   const { t } = useLanguage();
   const [message, setMessage] = useState('');
 
   return (
-    <InfoPage title={t('developer.pageTitle')} intro={t('developer.intro')}>
-      <InfoSection title={t('developer.aboutVisionTitle')}>
-        <p>{t('developer.aboutVisionBody')}</p>
-      </InfoSection>
-      {CATEGORIES.map(([category, title]) => (
-        <InfoSection key={category} title={t(title)}>
-          <ul className="ruled border-y border-rule">
-            {SOCIAL_LINKS.filter((item) => item.category === category).map((item) => (
-              <li key={item.name} className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 py-2.5">
-                <span className="font-semibold">{item.name}</span>
-                {item.link ? (
-                  <a
-                    href={item.link}
-                    dir="ltr"
-                    className="link min-w-0 break-all text-sm"
-                    {...(item.isEmail ? {} : { target: '_blank', rel: 'noopener noreferrer' })}
-                  >
-                    {item.handle ?? new URL(item.link).host}
-                  </a>
-                ) : (
-                  <span className="text-sm text-ink-soft">{t('developer.comingSoon')}</span>
-                )}
-              </li>
-            ))}
-          </ul>
-        </InfoSection>
-      ))}
-      <InfoSection title={t('developer.feedbackTitle')}>
-        <form
-          className="space-y-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            window.open(`https://wa.me/8801773511874?text=${encodeURIComponent(message.trim())}`, '_blank', 'noopener,noreferrer');
-          }}
-        >
-          <Field label={t('developer.feedbackLabel')} hint={t('developer.feedbackHint')}>
-            {(props) => (
-              <textarea {...props} rows={4} maxLength={1000} required className="input" value={message} onChange={(event) => setMessage(event.target.value)} />
-            )}
-          </Field>
-          <button type="submit" className="btn btn-primary">
-            {t('developer.feedbackSend')}
-          </button>
-        </form>
-      </InfoSection>
+    <InfoPage band title={t('developer.pageTitle')}>
+      <FlagBand
+        now={
+          <>
+            <Monogram large name={t('developer.name')} letters="MS" />
+            <BandText>
+              <h2 className="text-xl font-bold">{t('developer.name')}</h2>
+              <p>{t('developer.intro')}</p>
+              <a href="#feedback" className="btn btn-flag">
+                {t('developer.feedbackTitle')}
+              </a>
+            </BandText>
+          </>
+        }
+        record={
+          <>
+            <h2 className="text-lg font-bold">{t('developer.aboutVisionTitle')}</h2>
+            <p className="text-pretty text-sm">{t('developer.aboutVisionBody')}</p>
+          </>
+        }
+      />
+      <Contacts title={t('developer.directChat')} category="Direct Chat" />
+      <Contacts title={t('developer.platforms')} category="Platforms" />
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <Contacts stacked title={t('developer.ventures')} category="Ventures" />
+        <section id="feedback" className="sheet scroll-mt-20 p-4 sm:p-6 lg:scroll-mt-6">
+          <h2 className="mb-4 text-lg font-bold">{t('developer.feedbackTitle')}</h2>
+          <form
+            className="space-y-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              window.open(`${WHATSAPP}?text=${encodeURIComponent(message.trim())}`, '_blank', 'noopener,noreferrer');
+            }}
+          >
+            <Field label={t('developer.feedbackLabel')} hint={t('developer.feedbackHint')}>
+              {(props) => (
+                <textarea {...props} rows={5} maxLength={1000} required className="input" value={message} onChange={(event) => setMessage(event.target.value)} />
+              )}
+            </Field>
+            <button type="submit" className="btn btn-primary w-full">
+              {t('developer.feedbackSend')}
+            </button>
+          </form>
+        </section>
+      </div>
     </InfoPage>
   );
 };

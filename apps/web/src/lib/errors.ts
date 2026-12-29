@@ -45,6 +45,8 @@ const MESSAGE_KEYS: Record<string, string> = {
   'auth/network-request-failed': 'errors.network',
   'auth/popup-blocked': 'errors.popupBlocked',
   'auth/user-disabled': 'errors.suspended',
+  GOOGLE_UNAVAILABLE: 'errors.googleUnavailable',
+  'auth/account-exists-with-different-credential': 'errors.otherSignIn',
   'auth/requires-recent-login': 'errors.recentLogin',
 };
 
@@ -55,4 +57,4 @@ export function errorKey(error: unknown): string {
 
 /** Closing the Google window is a choice, not a failure. */
 export const wasCancelled = (error: unknown) =>
-  ['auth/popup-closed-by-user', 'auth/cancelled-popup-request'].includes((error as { code?: string })?.code ?? '');
+  ['USER_CANCELLED', 'auth/popup-closed-by-user', 'auth/cancelled-popup-request'].includes((error as { code?: string })?.code ?? '');

@@ -3,12 +3,14 @@ import { onAuthStateChanged, reload } from '@firebase/auth';
 import { useQueryClient } from '@tanstack/react-query';
 import type { SystemRole } from '@reportbd/shared';
 import { api, ApiError } from '../services/api.js';
-import { SITE_ORIGIN } from '../lib/platform.js';
+import { forgetPhoneGoogle, IS_APP, phoneGoogleToken, SITE_ORIGIN } from '../lib/platform.js';
 import { getDevToken, setDevToken } from '../services/devSession.js';
 import {
   auth,
   googleProvider,
+  GoogleAuthProvider,
   signInWithPopup,
+  signInWithCredential,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   sendEmailVerification,
@@ -122,7 +124,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       loginWithGoogle: async () => {
         const instance = requireAuth();
         if (!googleProvider) throw new ApiError('NOT_CONFIGURED');
-        await signInWithPopup(instance, googleProvider);
+        if (IS_APP) await signInWithCredential(instance, GoogleAuthProvider.credential(await phoneGoogleToken()));
+        else await signInWithPopup(instance, googleProvider);
         await loadUser();
       },
       loginDemo: async (role) => {
@@ -159,6 +162,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       logout: async () => {
         setLeftOnPurpose(true);
         setDevToken(null);
+        forgetPhoneGoogle().catch(() => undefined); // a failure here must not keep anyone signed in
         if (auth?.currentUser) await signOut(auth);
         queryClient.clear(); // the next person on this device must not see cached reports
         setUser(null);

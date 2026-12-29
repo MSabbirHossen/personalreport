@@ -1,0 +1,4 @@
+// The address through which Google's sign-in window returns to the app: the iPhone client id written backwards.
+// scripts/build.mjs puts the real one in Google.local.xcconfig, from VITE_GOOGLE_IOS_CLIENT_ID in apps/mobile/.env.
+GOOGLE_URL_SCHEME = com.bpsreport.app.google-not-set
+#include? "Google.local.xcconfig"

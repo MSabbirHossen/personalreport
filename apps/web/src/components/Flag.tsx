@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { useLanguage } from '../context/LanguageContext.js';
 
 const GAP = 9;
@@ -91,3 +91,33 @@ export const StatusSteps: React.FC<{ steps: string[]; current: number }> = ({ st
     </ol>
   );
 };
+
+/** Eight-pointed stars, as on tiles and doors across the Muslim world. */
+export const StarStrip: React.FC<{ size?: number }> = ({ size = 72 }) => {
+  const id = useId();
+  return (
+    <svg aria-hidden className="h-full w-full" fill="none" stroke="var(--flag-ink)" strokeWidth="1.5" strokeOpacity=".7">
+      <defs>
+        <pattern id={id} width="72" height="72" patternUnits="userSpaceOnUse" x="6" patternTransform={`scale(${size / 72})`}>
+          <path d="M36 6l9 9h12v12l9 9-9 9v12H45l-9 9-9-9H15V45l-9-9 9-9V15h12zM36 22l14 14-14 14-14-14z" />
+        </pattern>
+      </defs>
+      <rect width="100%" height="100%" fill={`url(#${id})`} stroke="none" />
+    </svg>
+  );
+};
+
+/** A Bangla or Arabic letter keeps the signs written on it. */
+const firstLetter = (name: string) => name.trim().match(/^.\p{M}*/u)?.[0] ?? '';
+
+/** Stands in for a person's picture, so its letters keep their size with the circle. White, because the red disc is kept for today and for what needs attention. */
+export const Monogram: React.FC<{ name: string; letters?: string; large?: boolean }> = ({ name, letters, large }) => (
+  <span
+    aria-hidden
+    className={`flex shrink-0 items-center justify-center rounded-full border border-flag-bd bg-flag-ink font-bold leading-none text-flag-bd ${
+      large ? 'h-20 w-20 text-[2rem] sm:h-28 sm:w-28 sm:text-[3.25rem]' : 'h-11 w-11 text-[1.4rem]'
+    }`}
+  >
+    {letters ?? firstLetter(name).toLocaleUpperCase()}
+  </span>
+);

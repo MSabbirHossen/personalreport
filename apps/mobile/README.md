@@ -6,7 +6,7 @@ Android and iPhone app. It shows the screens of `apps/web`, bundled inside a nat
 
 These differences live in `apps/web/src/lib/platform.ts`. The website build leaves them out.
 
-- Sign-in is by email and password only. Google blocks its sign-in inside an app's web view. Someone who joined with Google sets a password once through "Forgot your password?".
+- Google sign-in opens the phone's own Google window ([`@capgo/capacitor-social-login`](https://github.com/Cap-go/capacitor-social-login)) and hands the result to Firebase, because Google blocks its sign-in inside an app's web view. It appears only when the build has Google client ids (see below).
 - Printing uses the phone's print sheet, and the data download opens the share sheet.
 - Android's back button closes an open window, then goes back, then leaves the app.
 - Invitation and confirmation links open the website, not the app. Accept there, then sign in to the app.
@@ -34,6 +34,30 @@ cd apps/mobile/android && JAVA_HOME="$(brew --prefix openjdk@21)/libexec/openjdk
 ```
 
 The app file is then `apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk`.
+
+## Turn on Google sign-in
+
+Do this once, in the same Firebase project as the website. Until then the app offers email and password only.
+
+1. [Firebase console](https://console.firebase.google.com) → Authentication → Sign-in method → Google. It is already on for the website. Open "Web SDK configuration" and copy the **Web client ID**.
+2. Project settings → General → Your apps → Add app → **Apple**, bundle id `com.bpsreport.app`. In the downloaded `GoogleService-Info.plist`, copy the value of `CLIENT_ID`. The file itself is not needed in the project.
+3. Add app → **Android**, package name `com.bpsreport.app`. Under "SHA certificate fingerprints" add the SHA-1 and SHA-256 of every key that signs the app:
+   - this computer's test key: `keytool -list -v -alias androiddebugkey -keystore ~/.android/debug.keystore -storepass android`
+   - your upload key, once you have one: the same command with its file and alias
+   - Google Play's own key, once the app is there: Play Console → App signing
+
+   `google-services.json` is not needed.
+4. Put both ids in `apps/mobile/.env`. They are public, not secrets:
+
+   ```
+   VITE_GOOGLE_WEB_CLIENT_ID=….apps.googleusercontent.com
+   VITE_GOOGLE_IOS_CLIENT_ID=….apps.googleusercontent.com
+   ```
+5. Run `npm run build:app -w apps/mobile`. It also gives the iPhone app the return address Google needs (`ios/App/Google.local.xcconfig`).
+
+If Android says Google sign-in did not work, the fingerprint of the key that signed that build is most likely missing in step 3.
+
+App Store rule 4.8 asks an app with Google sign-in to also offer a sign-in that keeps the person's email private and does not track them. Email and password alone does not count. Sign in with Apple does, and this app does not have it yet, so add it (or leave the Google ids out) before sending the iPhone app for review.
 
 ## Build the real app
 
