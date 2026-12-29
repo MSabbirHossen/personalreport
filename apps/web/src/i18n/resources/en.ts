@@ -213,6 +213,7 @@ export const en = {
     change: 'Change',
     noDayBefore: 'There is no report for the day before.',
     gridHint: 'Select a day to open it.',
+    total: 'Total',
     sections: 'Report sections',
   },
   plan: {

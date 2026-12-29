@@ -15,6 +15,16 @@ export const answeredSections = (values: Values = {}): boolean[] =>
 
 export const sectionsFilled = (values?: Values): number => answeredSections(values).filter(Boolean).length;
 
+/** One column of the month added up: amounts and times as they are, yes/no as the number of days with a yes. */
+export function columnTotal(metric: MetricDefinition, days: (Values | undefined)[]): number | null {
+  if (metric.type === 'text') return null;
+  const answers = days.map((values) => values?.[metric.id]).filter(isAnswered);
+  if (answers.length === 0) return null;
+  const sum = answers.reduce((total: number, value) => total + Number(value), 0);
+  // Half hours of sleep, without the tail that adding fractions can leave
+  return Math.round(sum * 100) / 100;
+}
+
 /** Only quantities can be planned for; notes and yes/no answers cannot. */
 export const plannableMetrics = (group: MetricGroup) =>
   group.metrics.filter((metric) => metric.type === 'count' || metric.type === 'duration_minutes');

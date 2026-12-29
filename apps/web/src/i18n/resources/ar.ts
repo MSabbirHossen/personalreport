@@ -214,6 +214,7 @@ export const ar: TranslationSchema = {
     change: 'الفرق',
     noDayBefore: 'لا يوجد تقرير لليوم السابق.',
     gridHint: 'اختر يومًا لفتحه.',
+    total: 'المجموع',
     sections: 'أقسام التقرير',
   },
   plan: {
