@@ -164,8 +164,8 @@ const Invitations: React.FC = () => {
   const revoke = useMutation({
     mutationFn: api.revokeInvitation,
     onSuccess: (_, id) => {
-      // Its link no longer works, so stop offering it
-      if (id === create.data?.invitation.id) create.reset();
+      // Its link no longer works, and it no longer blocks a new one
+      if (create.isError || id === create.data?.invitation.id) create.reset();
       query.refetch();
     },
   });
