@@ -39,20 +39,22 @@ const Blocked: React.FC<{ title: string; body: string; actionLabel: string }> = 
 
 /** Requires a signed-in member of an organization. */
 export const RequireMember: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { status, user, error } = useAuth();
+  const { status, user, error, leftOnPurpose } = useAuth();
   const { t } = useLanguage();
   const location = useLocation();
 
   if (status === 'loading') return <Loading fullScreen />;
-  if (status === 'signedOut') return <Navigate to={withRedirect('/login', location.pathname + location.search)} replace />;
+  if (status === 'signedOut') {
+    return <Navigate to={leftOnPurpose ? '/login' : withRedirect('/login', location.pathname + location.search)} replace />;
+  }
   if (status === 'failed' || !user) {
     return <Blocked title={t('session.unreachableTitle')} body={t(errorKey(error))} actionLabel={t('common.retry')} />;
   }
-  if (user.roles.length === 0) {
-    return (
   if (user.suspended) {
     return <Blocked title={t('session.suspendedTitle')} body={t('session.suspendedBody')} actionLabel={t('session.checkAgain')} />;
   }
+  if (user.roles.length === 0) {
+    return (
       <Blocked
         title={t('session.noMembershipTitle')}
         body={t('session.noMembershipBody', { email: user.email })}
