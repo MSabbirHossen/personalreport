@@ -4,7 +4,7 @@ import { useLanguage } from '../context/LanguageContext.js';
 const GAP = 9;
 
 /** One stretch of the ring around the disc, clockwise from the top. */
-function arc(index: number, count: number): string {
+export function arc(index: number, count: number): string {
   const point = (degrees: number) => {
     const angle = ((degrees - 90) * Math.PI) / 180;
     return `${(100 + 93 * Math.cos(angle)).toFixed(1)} ${(100 + 93 * Math.sin(angle)).toFixed(1)}`;

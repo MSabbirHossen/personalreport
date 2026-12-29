@@ -71,18 +71,7 @@ export const Chip: React.FC<{ tone?: Tone; icon?: LucideIcon; children: React.Re
   </span>
 );
 
-export const Loading: React.FC<{ fullScreen?: boolean }> = ({ fullScreen }) => {
-  const { t } = useLanguage();
-  return (
-    <div
-      role="status"
-      className={`flex items-center justify-center gap-3 text-ink-soft ${fullScreen ? 'min-h-dvh' : 'min-h-60'}`}
-    >
-      <span className="h-5 w-5 animate-spin rounded-full border-2 border-rule-strong border-t-primary" aria-hidden />
-      {t('common.loading')}
-    </div>
-  );
-};
+export { Loading } from './Loader.js';
 
 export const ErrorState: React.FC<{ error: unknown; onRetry?: () => void }> = ({ error, onRetry }) => {
   const { t } = useLanguage();
