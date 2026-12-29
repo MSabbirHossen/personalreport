@@ -26,4 +26,4 @@ Sign-in, invitations, daily reports, monthly plans, monthly reports, review, adv
 - Invitations are links that the administrator sends. The app sends no email of its own.
 - Notifications appear only inside the app.
 - There is no offline mode, in the phone app either.
-- The phone app signs in by email only, not Google.
+- Google sign-in in the phone app is built but switched off until its Google client ids are set (see `apps/mobile/README.md`).

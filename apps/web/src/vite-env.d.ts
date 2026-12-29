@@ -11,6 +11,8 @@ interface ImportMetaEnv {
   /** Set only by apps/mobile/scripts/build.mjs */
   readonly VITE_APP_TARGET?: 'mobile';
   readonly VITE_PUBLIC_SITE_URL?: string;
+  readonly VITE_GOOGLE_WEB_CLIENT_ID?: string;
+  readonly VITE_GOOGLE_IOS_CLIENT_ID?: string;
 }
 
 interface ImportMeta {

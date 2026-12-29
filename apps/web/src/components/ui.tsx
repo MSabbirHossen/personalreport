@@ -150,7 +150,7 @@ export function Segmented<T extends string>({
   onChange,
 }: {
   label: string;
-  options: { value: T; label: string }[];
+  options: { value: T; label: string; icon?: LucideIcon }[];
   value: T;
   onChange: (value: T) => void;
 }) {
@@ -162,9 +162,10 @@ export function Segmented<T extends string>({
           type="button"
           aria-pressed={option.value === value}
           onClick={() => onChange(option.value)}
-          className={`min-h-10 rounded-sm px-3 text-sm font-semibold ${option.value === value ? 'bg-primary text-primary-ink' : 'text-ink-soft hover:text-ink'
+          className={`inline-flex min-h-10 items-center gap-2 rounded-sm px-3 text-sm font-semibold ${option.value === value ? 'bg-primary text-primary-ink' : 'text-ink-soft hover:text-ink'
             }`}
         >
+          {option.icon && <option.icon className="hidden h-4 w-4 shrink-0 sm:block" aria-hidden />}
           {option.label}
         </button>
       ))}
@@ -223,7 +224,7 @@ export const Dialog: React.FC<{
     <dialog
       ref={ref}
       aria-labelledby={titleId}
-      className={drawer ? 'drawer' : 'dialog'}
+      className={drawer ? 'drawer flag' : 'dialog'}
       onClose={onClose}
       onClick={(event) => event.target === ref.current && onClose()}
     >

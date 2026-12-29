@@ -49,7 +49,7 @@ const YesNo: React.FC<{ name: string; value: unknown; disabled?: boolean; onChan
 }) => {
   const { t } = useLanguage();
   return (
-    <div role="group" aria-label={name} className="flex gap-1">
+    <div role="group" aria-label={name} className="amount amount-pair">
       {[true, false].map((option) => (
         <button
           key={String(option)}
@@ -58,7 +58,7 @@ const YesNo: React.FC<{ name: string; value: unknown; disabled?: boolean; onChan
           aria-pressed={value === option}
           // Pressing the chosen answer again clears it
           onClick={() => onChange(value === option ? null : option)}
-          className={`btn min-w-16 ${value === option ? 'btn-primary' : 'btn-quiet'}`}
+          className="amount-choice"
         >
           {t(option ? 'common.yes' : 'common.no')}
         </button>
@@ -87,8 +87,8 @@ const MetricRow: React.FC<{
 
   return (
     <div className="py-3">
-      <div className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-2 ${metric.type === 'text' ? 'flex-col !items-stretch' : ''}`}>
-        <label htmlFor={metric.type === 'boolean' ? undefined : id} className="min-w-0 flex-1 basis-32 text-sm">
+      <div className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-2 ${metric.type === 'text' ? 'flex-col !items-stretch' : ''}`}>
+        <label htmlFor={metric.type === 'boolean' ? undefined : id} className="min-w-0 flex-1 basis-[7em] text-sm">
           {label}
           {unit && <span className="text-ink-soft"> ({unit})</span>}
         </label>
@@ -97,7 +97,7 @@ const MetricRow: React.FC<{
         ) : metric.type === 'duration_minutes' ? (
           <DurationInput {...shared} />
         ) : metric.type === 'count' ? (
-          <NumberInput {...shared} stepper step={metric.id === 'routine_sleep_hours' ? 0.5 : 1} className="w-16 px-1" />
+          <NumberInput {...shared} stepper step={metric.id === 'routine_sleep_hours' ? 0.5 : 1} />
         ) : (
           <textarea
             id={id}

@@ -11,6 +11,7 @@ import {
   ClipboardCheck,
   Users,
   Code2,
+  Settings,
 } from 'lucide-react';
 import {
   SystemRole,
@@ -140,12 +141,21 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
     order: 31,
   },
   {
+    id: 'nav-settings',
+    labelKey: 'nav.settings',
+    href: '/app/settings',
+    icon: Settings,
+    requiredPermissions: [PERMISSIONS.PROFILE_READ_OWN],
+    group: 'common',
+    order: 32,
+  },
+  {
     id: 'nav-developer',
     labelKey: 'nav.developerInfo',
     href: '/app/developer',
     icon: Code2,
     group: 'common',
-    order: 32,
+    order: 33,
   },
 ];
 

@@ -130,7 +130,7 @@ export const MonthlyPlanPage: React.FC = () => {
                                 {label}
                                 {unit && <span className="text-ink-soft"> ({unit})</span>}
                               </label>
-                              {metric.type === 'duration_minutes' ? <DurationInput {...shared} /> : <NumberInput {...shared} className="w-24" />}
+                              {metric.type === 'duration_minutes' ? <DurationInput {...shared} /> : <NumberInput {...shared} />}
                             </div>
                           );
                         })}

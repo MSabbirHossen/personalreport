@@ -1,75 +1,99 @@
 import React from 'react';
-import { Link, NavLink } from 'react-router-dom';
-import { LogOut } from 'lucide-react';
+import { Link, useLocation } from 'react-router-dom';
+import { ChevronRight, LogOut } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.js';
 import { useLanguage } from '../../context/LanguageContext.js';
-import { getVisibleNavigationGroups, NavigationItem } from '../../config/navigation.js';
+import { getVisibleNavigationGroups, NavigationItem, openItemIndex } from '../../config/navigation.js';
+import { Monogram, StarStrip } from '../Flag.js';
 import { BPSReportLogo } from '../common/BPSReportLogo.js';
 import { useUnreadCount } from '../../lib/useUnreadCount.js';
 
-/** Every destination the person may open, in one list. Shown as the sidebar and inside the mobile menu. */
+/** Opened every day, so at the top. The person has a card of their own; the rest waits below. */
+const FIRST = ['nav-dashboard', 'nav-notifications'];
+const PERSON = 'nav-profile';
+
+/**
+ * Every destination the person may open, on the green of the phone's bottom bar.
+ * Shown as the sidebar and inside the mobile menu.
+ */
 export const NavigationList: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
   const { user, logout } = useAuth();
   const { t, formatNumber } = useLanguage();
+  const { pathname } = useLocation();
   const unread = useUnreadCount();
   const groups = getVisibleNavigationGroups(user?.roles ?? []);
   const common = groups.find((group) => group.id === 'common')?.items ?? [];
   const work = groups.filter((group) => group.id !== 'common');
+  const person = common.find((item) => item.id === PERSON);
+
+  const current = (item: NavigationItem) => (openItemIndex([item], pathname) === 0 ? 'page' : undefined);
 
   const link = (item: NavigationItem) => (
     <li key={item.id}>
-      <NavLink
-        to={item.href}
-        onClick={onNavigate}
-        className={({ isActive }: { isActive: boolean }) =>
-          `flex min-h-11 items-center gap-3 rounded px-3 py-2 text-sm -outline-offset-2 ${
-            isActive ? 'bg-flag-bd font-bold text-flag-ink' : 'hover:bg-primary-soft'
-          }`
-        }
-      >
+      <Link to={item.href} onClick={onNavigate} aria-current={current(item)} className="nav-link">
         <item.icon className="h-5 w-5 shrink-0" aria-hidden />
-        <span className="flex-1">{t(item.labelKey)}</span>
+        <span className="min-w-0 flex-1">{t(item.labelKey)}</span>
         {item.id === 'nav-notifications' && unread > 0 && (
-          <span className="min-w-6 rounded-full bg-alert px-1.5 text-center text-xs font-bold text-sheet">
+          <span className="flex items-center gap-1.5 font-bold">
+            <span aria-hidden className="h-2.5 w-2.5 rounded-full border border-flag-ink bg-flag-red" />
             {formatNumber(unread)}
             <span className="sr-only"> {t('notifications.unread')}</span>
           </span>
         )}
-      </NavLink>
+      </Link>
     </li>
   );
 
   return (
-    <nav aria-label={t('nav.main')} className="flex flex-1 flex-col gap-5">
-      <ul className="space-y-0.5">{common.filter((item) => item.id === 'nav-dashboard').map(link)}</ul>
-      {work.map((group) => (
-        <div key={group.id}>
-          <p className="px-3 pb-1 text-xs text-ink-soft">{t(group.groupTitleKey)}</p>
-          <ul className="space-y-0.5">{group.items.map(link)}</ul>
-        </div>
-      ))}
-      <ul className="mt-auto space-y-0.5 border-t border-rule pt-4">
-        {common.filter((item) => item.id !== 'nav-dashboard').map(link)}
-        <li>
-          <button
-            type="button"
-            onClick={logout}
-            className="flex min-h-11 w-full items-center gap-3 rounded px-3 py-2 text-start text-sm -outline-offset-2 hover:bg-primary-soft"
-          >
-            <LogOut className="rtl-flip h-5 w-5 shrink-0" aria-hidden />
-            {t('nav.signOut')}
-          </button>
-        </li>
-      </ul>
+    <nav aria-label={t('nav.main')} className="flex min-h-0 flex-1 flex-col gap-4">
+      <div className="flex flex-1 flex-col gap-4 lg:min-h-0 lg:overflow-y-auto">
+        <ul className="space-y-0.5">{common.filter((item) => FIRST.includes(item.id)).map(link)}</ul>
+        {work.map((group) => (
+          <div key={group.id}>
+            <p className="mb-1.5 flex items-center gap-3 px-3 text-xs">
+              {t(group.groupTitleKey)}
+              <span aria-hidden className="h-px flex-1 bg-flag-ink opacity-40" />
+            </p>
+            <ul className="space-y-0.5">{group.items.map(link)}</ul>
+          </div>
+        ))}
+        <ul className="mt-auto space-y-0.5">
+          {common.filter((item) => item.id !== PERSON && !FIRST.includes(item.id)).map(link)}
+          <li>
+            <button type="button" onClick={logout} className="nav-link">
+              <LogOut className="rtl-flip h-5 w-5 shrink-0" aria-hidden />
+              {t('nav.signOut')}
+            </button>
+          </li>
+        </ul>
+      </div>
+      {person && user && (
+        <Link to={person.href} onClick={onNavigate} aria-current={current(person)} className="nav-link shrink-0 border border-flag-ink !p-2">
+          <Monogram name={user.name || user.email} />
+          <span className="min-w-0 flex-1">
+            <span className="sr-only">{t(person.labelKey)}: </span>
+            <span className="line-clamp-2 break-words font-bold">
+              <bdi>{user.name || user.email}</bdi>
+            </span>
+            <span className="block text-xs font-normal">{user.roles.map((role) => t(`roles.${role}`)).join(', ')}</span>
+          </span>
+          <ChevronRight className="rtl-flip h-5 w-5 shrink-0" aria-hidden />
+        </Link>
+      )}
     </nav>
   );
 };
 
 export const Sidebar: React.FC = () => (
-  <aside className="no-print sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-7 overflow-y-auto border-e border-rule bg-sheet p-4 lg:flex">
-    <Link to="/app/home" className="px-2 pt-2">
-      <BPSReportLogo size={38} />
-    </Link>
-    <NavigationList />
+  <aside className="flag no-print sticky top-0 hidden h-dvh w-[18rem] shrink-0 lg:flex">
+    <div className="flex min-w-0 flex-1 flex-col gap-6 bg-flag-bd p-4">
+      <Link to="/app/home" className="shrink-0 rounded bg-flag-ink py-2 pe-4 ps-2.5 text-flag-bd">
+        <BPSReportLogo size={38} />
+      </Link>
+      <NavigationList />
+    </div>
+    <div aria-hidden className="w-6 shrink-0 border-s-[3px] border-page bg-flag-ksa">
+      <StarStrip size={21} />
+    </div>
   </aside>
 );
