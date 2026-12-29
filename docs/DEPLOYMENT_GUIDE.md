@@ -31,7 +31,7 @@ Never set `ALLOW_DEV_MOCK_AUTH` in production. The API refuses to start with it.
 
 `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`.
 
-Leave `VITE_API_BASE_URL` empty when the site and API share a domain. If the API has its own domain, set it, and also add that domain to `connect-src` in the `Content-Security-Policy` of both `vercel.json` files. The same applies to `frame-src` if Firebase uses a custom sign-in domain.
+Leave `VITE_API_BASE_URL` empty when the site and API share a domain. If the API has its own domain, set it, and also add that domain to `connect-src` in the `Content-Security-Policy` of both `vercel.json` files. The current one, `personalreport-api.vercel.app`, is already there. The same applies to `frame-src` if Firebase uses a custom sign-in domain.
 
 ## 2. Prepare the database
 
