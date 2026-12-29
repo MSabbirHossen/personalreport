@@ -1,8 +1,11 @@
 import { Locale } from '../types.js';
 
 const BN_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
-/** ar-EG rather than ar-SA: the latter defaults to the Hijri calendar, while reports use Gregorian dates. */
-const INTL_LOCALE: Record<Locale, string> = { bn: 'bn-BD', en: 'en-GB', ar: 'ar-EG' };
+/**
+ * ar-EG rather than ar-SA: the latter defaults to the Hijri calendar, while reports use Gregorian dates.
+ * The digits are named because iPhones otherwise write Bangla dates with 0-9.
+ */
+const INTL_LOCALE: Record<Locale, string> = { bn: 'bn-BD-u-nu-beng', en: 'en-GB', ar: 'ar-EG-u-nu-arab' };
 
 const AR_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
 
