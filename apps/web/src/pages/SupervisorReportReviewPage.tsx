@@ -39,7 +39,7 @@ const Decision: React.FC<{ outcomeId: string; revision: number; onDone: (action:
 
   return (
     <form
-      className="sheet space-y-4 p-4 sm:p-6"
+      className="flag space-y-4 bg-flag-bd p-5 sm:p-6"
       onSubmit={(event) => {
         event.preventDefault();
         setChecked(true);
@@ -51,12 +51,12 @@ const Decision: React.FC<{ outcomeId: string; revision: number; onDone: (action:
         {CHOICES.map(([value, label, body]) => (
           <label
             key={value}
-            className={`flex cursor-pointer items-start gap-3 rounded-md border p-3 ${action === value ? 'border-primary bg-primary-soft' : 'border-rule'}`}
+            className={`flex cursor-pointer items-start gap-3 border border-flag-ink p-3.5 ${action === value ? 'bg-flag-ink text-flag-bd' : ''}`}
           >
-            <input type="radio" name="decision" className="mt-1 h-4 w-4 accent-primary" checked={action === value} onChange={() => setAction(value)} />
+            <input type="radio" name="decision" className="mt-1 h-4 w-4 accent-flag-bd" checked={action === value} onChange={() => setAction(value)} />
             <span>
               <strong className="block">{t(label)}</strong>
-              <span className="text-sm text-ink-soft">{t(body)}</span>
+              <span className="text-sm">{t(body)}</span>
             </span>
           </label>
         ))}
@@ -83,7 +83,7 @@ const Decision: React.FC<{ outcomeId: string; revision: number; onDone: (action:
           {t(errorKey(submit.error))}
         </Notice>
       )}
-      <button type="submit" className="btn btn-primary" disabled={submit.isPending}>
+      <button type="submit" className="btn btn-flag w-full" disabled={submit.isPending}>
         {t(submit.isPending ? 'common.saving' : action === 'return' ? 'supervisor.return' : 'supervisor.approve')}
       </button>
     </form>
@@ -120,63 +120,67 @@ export const SupervisorReportReviewPage: React.FC = () => {
       </PageHeader>
       <p className="flex flex-wrap items-center gap-3">
         <strong>{formatMonthKey(outcome.monthKey)}</strong>
-        <Chip tone={display.tone}>{t(display.label)}</Chip>
+        <Chip tone={display.tone} icon={display.icon}>{t(display.label)}</Chip>
         {outcome.submittedAt && (
           <span className="text-sm text-ink-soft">{t('supervisor.submittedOn', { date: formatDate(outcome.submittedAt) })}</span>
         )}
       </p>
       {outcome.isStale && <Notice tone="caution">{t('supervisor.changedSince')}</Notice>}
 
-      <PlanVsActual targets={plan?.targets ?? {}} actuals={outcome.derivedValues ?? {}} />
+      <div className="flex flex-col gap-7 xl:flex-row xl:items-start print:block">
+        <div className="min-w-0 flex-1 space-y-7">
+          <PlanVsActual targets={plan?.targets ?? {}} actuals={outcome.derivedValues ?? {}} />
 
-      <section className="space-y-3">
-        <h2 className="text-lg font-bold">{t('supervisor.reflections')}</h2>
-        <dl className="sheet ruled">
-          {(
-            [
-              ['achievements', 'outcome.achievements'],
-              ['challenges', 'outcome.challenges'],
-              ['nextMonthPriorities', 'outcome.nextMonth'],
-            ] as const
-          ).map(([key, label]) => (
-            <div key={key} className="gap-6 px-4 py-3 md:grid md:grid-cols-[14rem_1fr]">
-              <dt className="text-sm font-semibold">{t(label)}</dt>
-              <dd className={`whitespace-pre-wrap break-words ${outcome.reflections[key] ? '' : 'text-ink-soft'}`}>
-                {outcome.reflections[key] || t('supervisor.notWritten')}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-
-      <div className="no-print max-w-3xl space-y-4">
-        {decided ? (
-          <Notice tone="good">{t(decided === 'acknowledge' ? 'supervisor.approvedDone' : 'supervisor.returnedDone')}</Notice>
-        ) : (
-          !open && <Notice>{t(outcome.status === 'returned' ? 'supervisor.returnedNote' : 'supervisor.reviewedNote')}</Notice>
-        )}
-        {open && (
-          <PermissionGate permission={PERMISSIONS.SUPERVISOR_REVIEW_SUBMIT}>
-            <Decision
-              key={outcome.revision}
-              outcomeId={outcome.id}
-              revision={outcome.revision}
-              onReload={query.refetch}
-              onDone={(action) => {
-                setDecided(action);
-                queryClient.invalidateQueries({ queryKey: ['supervisor'] });
-              }}
-            />
-          </PermissionGate>
-        )}
-        {adviceHistory.length > 0 && (
           <section className="space-y-3">
-            <h2 className="text-lg font-bold">{t('nav.advice')}</h2>
-            {adviceHistory.map((advice) => (
-              <AdviceThread key={advice.id} advice={advice} onChanged={query.refetch} />
-            ))}
+            <h2 className="text-lg font-bold">{t('supervisor.reflections')}</h2>
+            <dl className="ruled border-y border-rule">
+              {(
+                [
+                  ['achievements', 'outcome.achievements'],
+                  ['challenges', 'outcome.challenges'],
+                  ['nextMonthPriorities', 'outcome.nextMonth'],
+                ] as const
+              ).map(([key, label]) => (
+                <div key={key} className="gap-6 py-3.5 md:grid md:grid-cols-[14rem_1fr]">
+                  <dt className="text-sm font-semibold">{t(label)}</dt>
+                  <dd className={`whitespace-pre-wrap break-words ${outcome.reflections[key] ? '' : 'text-ink-soft'}`}>
+                    {outcome.reflections[key] || t('supervisor.notWritten')}
+                  </dd>
+                </div>
+              ))}
+            </dl>
           </section>
-        )}
+
+        </div>
+        <div className="no-print space-y-4 xl:w-96 xl:shrink-0">
+          {decided ? (
+            <Notice tone="good">{t(decided === 'acknowledge' ? 'supervisor.approvedDone' : 'supervisor.returnedDone')}</Notice>
+          ) : (
+            !open && <Notice>{t(outcome.status === 'returned' ? 'supervisor.returnedNote' : 'supervisor.reviewedNote')}</Notice>
+          )}
+          {open && (
+            <PermissionGate permission={PERMISSIONS.SUPERVISOR_REVIEW_SUBMIT}>
+              <Decision
+                key={outcome.revision}
+                outcomeId={outcome.id}
+                revision={outcome.revision}
+                onReload={query.refetch}
+                onDone={(action) => {
+                  setDecided(action);
+                  queryClient.invalidateQueries({ queryKey: ['supervisor'] });
+                }}
+              />
+            </PermissionGate>
+          )}
+          {adviceHistory.length > 0 && (
+            <section className="space-y-3">
+              <h2 className="text-lg font-bold">{t('nav.advice')}</h2>
+              {adviceHistory.map((advice) => (
+                <AdviceThread key={advice.id} advice={advice} onChanged={query.refetch} />
+              ))}
+            </section>
+          )}
+        </div>
       </div>
     </div>
   );

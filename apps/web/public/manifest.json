@@ -4,8 +4,8 @@
   "description": "Personal daily and monthly reports",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#eaf0ec",
-  "theme_color": "#0b4a39",
+  "background_color": "#f3f8f5",
+  "theme_color": "#006a4e",
   "icons": [
     {
       "src": "/icon-192.png",

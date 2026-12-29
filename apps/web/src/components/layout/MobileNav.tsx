@@ -14,19 +14,19 @@ export const MobileHeader: React.FC = () => {
   const [open, setOpen] = useState(false);
   const unread = useUnreadCount();
   return (
-    <header className="no-print sticky top-[var(--safe-top)] app-bar z-30 flex items-center gap-1 bg-cover py-1.5 text-cover-ink lg:hidden">
-      <Link to="/app/home" className="me-auto rounded-md focus-visible:outline-cover-ink">
+    <header className="no-print sticky top-[var(--safe-top)] app-bar z-30 flex items-center gap-1 border-b border-rule bg-sheet py-1.5 lg:hidden">
+      <Link to="/app/home" className="me-auto">
         <BPSReportLogo size={34} />
       </Link>
       <Link
         to="/app/notifications"
-        className="btn btn-icon relative focus-visible:outline-cover-ink"
+        className="btn btn-icon relative"
         aria-label={unread ? `${t('nav.notifications')}, ${formatNumber(unread)} ${t('notifications.unread')}` : t('nav.notifications')}
       >
         <Bell className="h-5 w-5" />
-        {unread > 0 && <span className="absolute end-2.5 top-2.5 h-2.5 w-2.5 rounded-full border-2 border-cover bg-cover-ink" />}
+        {unread > 0 && <span className="absolute end-2.5 top-2.5 h-2.5 w-2.5 rounded-full border-2 border-sheet bg-flag-red" />}
       </Link>
-      <button type="button" className="btn btn-icon focus-visible:outline-cover-ink" aria-label={t('common.menu')} onClick={() => setOpen(true)}>
+      <button type="button" className="btn btn-icon" aria-label={t('common.menu')} onClick={() => setOpen(true)}>
         <Menu className="h-6 w-6" />
       </button>
       <Dialog drawer open={open} onClose={() => setOpen(false)} title={t('common.menu')}>
@@ -50,13 +50,13 @@ export const MobileNav: React.FC = () => {
             <NavLink
               to={item.href}
               className={({ isActive }: { isActive: boolean }) =>
-                `flex h-16 flex-col items-center justify-center gap-0.5 border-t-[3px] px-0.5 text-center text-2xs leading-tight -outline-offset-2 ${
+                `flex h-[4.5rem] flex-col items-center justify-center gap-0.5 border-t-[3px] px-0.5 text-center text-2xs leading-[1.25] -outline-offset-2 ${
                   isActive ? 'border-primary font-bold text-primary' : 'border-transparent text-ink-soft'
                 }`
               }
             >
               <item.icon className="h-5 w-5 shrink-0" aria-hidden />
-              <span className="line-clamp-2">{t(item.labelKey)}</span>
+              <span className="line-clamp-2 pb-0.5">{t(item.labelKey)}</span>
             </NavLink>
           </li>
         ))}

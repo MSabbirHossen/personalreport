@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Printer } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Printer } from 'lucide-react';
 import {
   calculateDailySummary,
   compareDailySummaries,
@@ -12,12 +12,12 @@ import { api } from '../services/api.js';
 import { useLanguage } from '../context/LanguageContext.js';
 import { useAuth } from '../context/AuthContext.js';
 import { DurationInput, NumberInput } from '../components/inputs.js';
-import { MonthStrip } from '../components/MonthStrip.js';
+import { BandText, Disc, FlagBand } from '../components/Flag.js';
 import { UnsavedGuard } from '../components/UnsavedGuard.js';
-import { ErrorState, Loading, MonthPicker, Notice, PageHeader, Segmented } from '../components/ui.js';
+import { ErrorState, Loading, MonthPicker, PageHeader, Segmented } from '../components/ui.js';
 import { errorKey } from '../lib/errors.js';
 import { addDays, daysOfMonth, isDateKey, todayKey } from '../lib/dates.js';
-import { ALL_METRICS, GROUPS, isAnswered, SECTION_COUNT, sectionsFilled, Values, metricLabel, unitSuffix } from '../lib/metrics.js';
+import { ALL_METRICS, answeredSections, GROUPS, isAnswered, SECTION_COUNT, sectionsFilled, Values, metricLabel, unitSuffix } from '../lib/metrics.js';
 import { printPage } from '../lib/platform.js';
 
 const CONFIRMED_ID = 'routine_report_confirmed';
@@ -86,7 +86,7 @@ const MetricRow: React.FC<{
   const shared = { id, name: label, value, onChange, invalid: Boolean(problem), describedBy: note ? `${id}-note` : undefined };
 
   return (
-    <div className="px-4 py-3">
+    <div className="py-3">
       <div className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-2 ${metric.type === 'text' ? 'flex-col !items-stretch' : ''}`}>
         <label htmlFor={metric.type === 'boolean' ? undefined : id} className="min-w-0 flex-1 basis-32 text-sm">
           {label}
@@ -137,7 +137,7 @@ const DayComparison: React.FC<{ values: Values; before: Values | null; dateBefor
         <div className="sheet overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b-2 border-rule-strong">
+              <tr className="double-rule">
                 <th scope="col" className={`${cell} text-start`}>{t('outcome.activity')}</th>
                 <th scope="col" className={`${cell} text-end`}>{t('daily.thisDay')}</th>
                 <th scope="col" className={`${cell} text-end`}>{t('daily.dayBefore')}</th>
@@ -184,14 +184,14 @@ const MonthGrid: React.FC<{ month: string; reports: Record<string, any>; onOpen:
         <table className="w-full border-separate border-spacing-0 text-xs">
           <thead>
             <tr>
-              <th scope="col" className="sticky start-0 top-0 z-20 border-b-2 border-e border-rule-strong bg-sheet p-2 text-start">
+              <th scope="col" className="sticky start-0 top-0 z-20 border-e border-flag-ink/40 bg-flag-bd p-2 text-start text-flag-ink">
                 {t('common.date')}
               </th>
               {ALL_METRICS.map((metric) => (
                 <th
                   key={metric.id}
                   scope="col"
-                  className="sticky top-0 z-10 min-w-24 border-b-2 border-e border-b-rule-strong border-e-rule bg-sheet p-2 align-bottom font-semibold"
+                  className="sticky top-0 z-10 min-w-28 border-e border-flag-ink/40 bg-flag-bd p-2 align-bottom font-semibold text-flag-ink"
                 >
                   {metricLabel(metric, locale)}
                 </th>
@@ -207,7 +207,7 @@ const MonthGrid: React.FC<{ month: string; reports: Record<string, any>; onOpen:
                     disabled={day > today}
                     onClick={() => onOpen(day)}
                     className={`min-h-9 w-full whitespace-nowrap px-2 text-start font-semibold -outline-offset-2 disabled:text-ink-soft ${
-                      day === today ? 'text-alert' : 'text-primary underline underline-offset-2 disabled:no-underline'
+                      day === today ? 'bg-alert text-sheet' : 'text-primary underline underline-offset-2 disabled:no-underline'
                     }`}
                   >
                     {formatDate(day, { day: 'numeric', month: 'short' })}
@@ -285,6 +285,18 @@ export const DailyReportPage: React.FC = () => {
     setDraft({ date, values: { ...values, [id]: value } });
   };
 
+  // One section at a time, as the pages of the book are
+  const [section, setSection] = useState(0);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const group = GROUPS[section];
+  const answered = answeredSections(values);
+  const open = (index: number) => {
+    setSection(index);
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.scrollIntoView({ block: 'nearest' });
+  };
+  const sectionHasProblem = (index: number) => GROUPS[index].metrics.some((metric) => problems[metric.id]);
+
   const conflict = (save.error as any)?.code === 'CONFLICT';
   const savedAt = saved?.updatedAt || saved?.lastSavedAt;
   const savedLabel = savedAt
@@ -293,7 +305,7 @@ export const DailyReportPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <PageHeader title={view === 'day' ? formatDate(date, { weekday: 'long', day: 'numeric', month: 'long' }) : t('daily.title')}>
+      <PageHeader title={t('daily.title')} band={view === 'day'}>
         <Segmented
           label={t('daily.title')}
           value={view}
@@ -327,31 +339,40 @@ export const DailyReportPage: React.FC = () => {
         <MonthGrid month={month} reports={reports} onOpen={(day) => go({ date: day, view: 'day' })} />
       ) : (
         <>
-          <div className="space-y-2">
-            <MonthStrip
-              month={month}
-              reports={dirty ? { ...reports, [date]: { values } } : reports}
-              selected={date}
-              onSelect={(day) => go({ date: day })}
-            />
-            <div className="flex flex-wrap gap-2">
-              <button type="button" className="btn btn-quiet" onClick={() => go({ date: dateBefore })}>
-                <ChevronLeft className="rtl-flip h-5 w-5" aria-hidden />
-                {t('daily.previousDay')}
-              </button>
-              {date < today && (
-                <>
-                  <button type="button" className="btn btn-quiet" onClick={() => go({ date: addDays(date, 1) })}>
-                    {t('daily.nextDay')}
-                    <ChevronRight className="rtl-flip h-5 w-5" aria-hidden />
+          <FlagBand
+            now={
+              <>
+                <Disc parts={answered}>{formatNumber(Number(date.slice(8)))}</Disc>
+                <BandText>
+                  <h2 className="text-lg font-bold sm:text-xl">{formatDate(date, { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
+                  <p>{t('daily.sectionsFilled', { done: formatNumber(sectionsFilled(values)), total: formatNumber(SECTION_COUNT) })}</p>
+                </BandText>
+              </>
+            }
+            record={
+              <>
+                <div className="flex flex-wrap gap-2.5">
+                  <button type="button" className="btn btn-flag-quiet" onClick={() => go({ date: dateBefore })}>
+                    <ChevronLeft className="rtl-flip h-5 w-5" aria-hidden />
+                    {t('daily.previousDay')}
                   </button>
-                  <button type="button" className="btn btn-quiet" onClick={() => go({ date: today })}>
-                    {t('daily.goToday')}
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
+                  {date < today && (
+                    <>
+                      <button type="button" className="btn btn-flag-quiet" onClick={() => go({ date: addDays(date, 1) })}>
+                        {t('daily.nextDay')}
+                        <ChevronRight className="rtl-flip h-5 w-5" aria-hidden />
+                      </button>
+                      <button type="button" className="btn btn-flag-quiet" onClick={() => go({ date: today })}>
+                        {t('daily.goToday')}
+                      </button>
+                    </>
+                  )}
+                </div>
+                {/* On a phone the save bar already says this */}
+                <p className="hidden text-sm md:block">{savedLabel}</p>
+              </>
+            }
+          />
 
           <form
             onSubmit={(event) => {
@@ -359,30 +380,79 @@ export const DailyReportPage: React.FC = () => {
               if (!hasProblems && dirty) save.mutate({ date, values, revision: saved?.revision });
             }}
           >
-            {/* Locked while saving, so nothing typed in between is lost */}
-            <fieldset disabled={save.isPending} className="gap-5 lg:columns-2">
-              {GROUPS.map((group) => (
-                <section key={group.id} aria-labelledby={`group-${group.id}`} className="sheet mb-5 break-inside-avoid overflow-hidden">
-                  <h2 id={`group-${group.id}`} className="border-b-2 border-rule-strong px-4 py-3 font-bold">
+            <div className="-mt-3 flex flex-col gap-1 lg:mt-0 lg:flex-row lg:items-start lg:gap-7">
+              {/* A list of names where there is room, a strip of nine stretches on a phone */}
+              <nav aria-label={t('daily.sections')} className="lg:w-80 lg:shrink-0">
+                <ol className="flex gap-1 lg:flex-col">
+                  {GROUPS.map((item, index) => {
+                    const current = index === section;
+                    const done = item.metrics.filter((metric) => isAnswered(values[metric.id])).length;
+                    const wrong = sectionHasProblem(index);
+                    return (
+                      <li key={item.id} className="min-w-0 flex-1">
+                        <button
+                          type="button"
+                          aria-current={current ? 'step' : undefined}
+                          onClick={() => open(index)}
+                          className={`flex min-h-11 w-full items-center gap-3 text-start text-sm leading-snug lg:px-3.5 lg:py-1.5 ${
+                            current ? 'lg:bg-primary-soft' : 'lg:hover:bg-sheet'
+                          }`}
+                        >
+                          <span
+                            aria-hidden
+                            className={`w-full lg:hidden ${current ? 'h-3' : 'h-1.5'} ${
+                              wrong ? 'bg-alert' : current ? 'bg-flag-red' : answered[index] ? 'bg-primary' : 'bg-rule'
+                            }`}
+                          />
+                          <span className="sr-only flex-1 lg:not-sr-only">{getGroupTitle(item, locale)}</span>
+                          {done === item.metrics.length && <Check className="hidden h-5 w-5 shrink-0 text-primary lg:block" aria-hidden />}
+                          <span className={`sr-only shrink-0 tabular-nums lg:not-sr-only ${wrong ? 'text-alert' : 'text-ink-soft'}`}>
+                            {formatNumber(done)}/{formatNumber(item.metrics.length)}
+                            {wrong && <span className="sr-only"> {t('daily.fixErrors')}</span>}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </nav>
+
+              <div className="sheet min-w-0 flex-1 p-4 sm:p-7">
+                <div className="flex items-baseline justify-between gap-4 pb-3.5">
+                  <h2 ref={heading} tabIndex={-1} id="section-title" className="scroll-mt-20 text-lg font-bold outline-none">
                     {getGroupTitle(group, locale)}
                   </h2>
-                  <div className="ruled">
-                    {group.metrics.map((metric) => (
-                      <MetricRow
-                        key={`${date}-${metric.id}`}
-                        metric={metric}
-                        value={values[metric.id]}
-                        problem={problems[metric.id]}
-                        locked={metric.id === CONFIRMED_ID && date !== today}
-                        onChange={(value) => setValue(metric.id, value)}
-                      />
-                    ))}
-                  </div>
-                </section>
-              ))}
-            </fieldset>
+                  <span className="shrink-0 text-ink-soft" aria-hidden>
+                    {formatNumber(section + 1)}/{formatNumber(SECTION_COUNT)}
+                  </span>
+                </div>
+                {/* Locked while saving, so nothing typed in between is lost */}
+                <fieldset disabled={save.isPending} aria-labelledby="section-title" className="ruled border-t border-rule lg:min-h-64">
+                  {group.metrics.map((metric) => (
+                    <MetricRow
+                      key={`${date}-${metric.id}`}
+                      metric={metric}
+                      value={values[metric.id]}
+                      problem={problems[metric.id]}
+                      locked={metric.id === CONFIRMED_ID && date !== today}
+                      onChange={(value) => setValue(metric.id, value)}
+                    />
+                  ))}
+                </fieldset>
+                <div className="mt-2 flex flex-wrap justify-between gap-2 border-t-4 border-double border-primary pt-4">
+                  <button type="button" className="btn btn-quiet" disabled={section === 0} onClick={() => open(section - 1)}>
+                    <ChevronLeft className="rtl-flip h-5 w-5" aria-hidden />
+                    {t('common.previous')}
+                  </button>
+                  <button type="button" className="btn btn-quiet" disabled={section === SECTION_COUNT - 1} onClick={() => open(section + 1)}>
+                    {t('common.next')}
+                    <ChevronRight className="rtl-flip h-5 w-5" aria-hidden />
+                  </button>
+                </div>
+              </div>
+            </div>
 
-            <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 rounded-lg border border-rule-strong bg-sheet p-3 shadow-[0_4px_20px_rgb(8_30_22/18%)] lg:bottom-4">
+            <div className="sticky bottom-[calc(5rem+env(safe-area-inset-bottom))] z-20 mt-5 border border-rule-strong bg-sheet p-3 shadow-[0_4px_20px_rgb(8_30_22/18%)] lg:bottom-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div role="status" className="min-w-0 flex-1 basis-32 text-sm">
                   {save.isError ? (
@@ -390,14 +460,9 @@ export const DailyReportPage: React.FC = () => {
                   ) : hasProblems ? (
                     <p className="font-semibold text-alert">{t('daily.fixErrors')}</p>
                   ) : (
-                    <>
-                      <p className="font-semibold">
-                        {save.isSuccess && !dirty ? t('daily.reportSaved') : dirty ? t('common.unsaved') : savedLabel}
-                      </p>
-                      <p className="hidden text-ink-soft sm:block">
-                        {t('daily.sectionsFilled', { done: formatNumber(sectionsFilled(values)), total: formatNumber(SECTION_COUNT) })}
-                      </p>
-                    </>
+                    <p className="font-semibold">
+                      {save.isSuccess && !dirty ? t('daily.reportSaved') : dirty ? t('common.unsaved') : savedLabel}
+                    </p>
                   )}
                 </div>
                 {conflict ? (

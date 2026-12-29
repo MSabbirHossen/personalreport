@@ -55,7 +55,7 @@ export const Preferences: React.FC = () => {
           ]}
         />
         <p className="mt-2 text-xs text-ink-soft">{t('common.textSizeDescription')}</p>
-        <figure className="mt-3 border-s-4 border-rule ps-4">
+        <figure className="mt-3 bg-page p-4">
           <figcaption className="text-xs text-ink-soft">{t('common.textSizePreviewHeading')}</figcaption>
           <p>{t('common.textSizePreviewBody')}</p>
         </figure>

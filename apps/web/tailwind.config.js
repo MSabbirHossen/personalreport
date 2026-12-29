@@ -18,13 +18,10 @@ export default {
       },
       alert: { DEFAULT: 'var(--alert)', soft: 'var(--alert-soft)' },
       caution: { DEFAULT: 'var(--caution)', soft: 'var(--caution-soft)' },
-      cover: {
-        DEFAULT: 'var(--cover)',
-        active: 'var(--cover-active)',
-        ink: 'var(--cover-ink)',
-        'ink-soft': 'var(--cover-ink-soft)',
-      },
+      flag: { bd: 'var(--flag-bd)', ksa: 'var(--flag-ksa)', red: 'var(--flag-red)', ink: 'var(--flag-ink)' },
     },
+    // Square corners, as on a flag; only discs and counters are round
+    borderRadius: { none: '0', full: '9999px' },
     extend: {
       // The part of the screen below a phone's status bar
       minHeight: { dvh: 'calc(100dvh - var(--safe-top))' },

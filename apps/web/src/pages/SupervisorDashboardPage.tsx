@@ -4,6 +4,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ChevronRight } from 'lucide-react';
 import { api } from '../services/api.js';
 import { useLanguage } from '../context/LanguageContext.js';
+import { BandText, Disc, FlagBand } from '../components/Flag.js';
 import { Pager } from '../components/Pager.js';
 import { Chip, EmptyState, ErrorState, Field, Loading, PageHeader, Segmented } from '../components/ui.js';
 import { addMonths, currentMonthKey } from '../lib/dates.js';
@@ -83,7 +84,7 @@ const Reports: React.FC = () => {
                       </span>
                     </span>
                     {item.isStale && <Chip tone="caution">{t('supervisor.changedSince')}</Chip>}
-                    <Chip tone={display.tone}>{t(display.label)}</Chip>
+                    <Chip tone={display.tone} icon={display.icon}>{t(display.label)}</Chip>
                     <ChevronRight className="rtl-flip h-5 w-5 text-ink-soft" aria-hidden />
                   </Link>
                 </li>
@@ -141,18 +142,41 @@ export const SupervisorDashboardPage: React.FC = () => {
   const summary = useQuery({ queryKey: ['supervisor', 'dashboard'], queryFn: api.getSupervisorDashboard }).data?.summary;
 
   return (
-    <div className="max-w-4xl space-y-6">
-      <PageHeader
-        title={t('supervisor.title')}
-        subtitle={
-          summary &&
-          t('supervisor.summary', {
-            pending: formatNumber(summary.pendingReviewsCount),
-            approved: formatNumber(summary.acknowledgedThisMonthCount),
-            returned: formatNumber(summary.returnedThisMonthCount),
-          })
-        }
-      />
+    <div className="space-y-6">
+      <PageHeader title={t('supervisor.title')} band={Boolean(summary)} />
+      {summary && (
+        <FlagBand
+          now={
+            <>
+              <Disc>{formatNumber(summary.pendingReviewsCount)}</Disc>
+              <BandText>
+                <h2 className="text-lg font-bold sm:text-xl">{t(summary.pendingReviewsCount ? 'home.waitingReview' : 'home.nothingWaiting')}</h2>
+                {summary.recentQueue?.[0] && (
+                  <Link to={`/supervisor/reports/${summary.recentQueue[0].id}`} className="btn btn-flag">
+                    {t('supervisor.openFirst')}
+                  </Link>
+                )}
+              </BandText>
+            </>
+          }
+          record={
+            <>
+              <h2>{t('supervisor.thisMonth')}</h2>
+              <dl className="flex flex-wrap gap-x-14 gap-y-3">
+                {[
+                  ['outcome.approved', summary.acknowledgedThisMonthCount],
+                  ['outcome.returned', summary.returnedThisMonthCount],
+                ].map(([label, count]) => (
+                  <div key={label} className="flex flex-col-reverse">
+                    <dt>{t(String(label))}</dt>
+                    <dd className="text-4xl font-bold leading-tight">{formatNumber(count)}</dd>
+                  </div>
+                ))}
+              </dl>
+            </>
+          }
+        />
+      )}
       <Segmented
         label={t('supervisor.title')}
         value={tab}

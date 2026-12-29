@@ -177,6 +177,9 @@ export const en = {
     adminTitle: 'Organization',
     adminBody: 'Invite people, change roles and choose who supervises whom.',
     openPeople: 'Manage people',
+    legendFull: 'Filled in',
+    legendPartly: 'Partly',
+    legendEmpty: 'Empty',
   },
   daily: {
     title: 'Daily report',
@@ -206,6 +209,7 @@ export const en = {
     change: 'Change',
     noDayBefore: 'There is no report for the day before.',
     gridHint: 'Select a day to open it.',
+    sections: 'Report sections',
   },
   plan: {
     title: 'Monthly plan',
@@ -219,9 +223,11 @@ export const en = {
     sharing: 'Sharing…',
     sharedDone: 'Plan shared with your supervisor',
     notesPlaceholder: 'Anything your supervisor should know about this plan',
-    name: 'Name',
+    startsIn: 'Days until the month starts: {count}',
+    targetsSet: 'Targets set: {count}',
   },
   outcome: {
+    daysFilled: '{done} of {total} days filled in',
     title: 'Monthly report',
     subtitle: 'Totals come from your daily reports. Add your reflections, then submit.',
     draft: 'Draft',
@@ -309,7 +315,6 @@ export const en = {
   },
   supervisor: {
     title: 'Review reports',
-    summary: '{pending} waiting for review. This month: {approved} approved, {returned} returned.',
     reportsTab: 'Reports',
     studentsTab: 'My students',
     waiting: 'Waiting',
@@ -339,6 +344,8 @@ export const en = {
     returnedDone: 'Report returned to the student',
     reviewedNote: 'This report has been approved.',
     returnedNote: 'Returned. Waiting for the student to submit it again.',
+    thisMonth: 'This month',
+    openFirst: 'Open the first one',
   },
   people: {
     title: 'People',

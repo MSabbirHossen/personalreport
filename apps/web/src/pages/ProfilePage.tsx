@@ -18,7 +18,7 @@ const TEXT_FIELDS = [
 ] as const;
 
 const Panel: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
-  <section className="sheet p-4 sm:p-6">
+  <section className="sheet min-w-0 p-4 sm:p-6">
     <h2 className="mb-4 text-lg font-bold">{title}</h2>
     {children}
   </section>
@@ -187,17 +187,21 @@ const YourData: React.FC = () => {
 export const ProfilePage: React.FC = () => {
   const { t } = useLanguage();
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="space-y-6">
       <PageHeader title={t('profile.title')} />
-      <Panel title={t('profile.about')}>
-        <AboutForm />
-      </Panel>
-      <Panel title={t('profile.display')}>
-        <Preferences />
-      </Panel>
-      <Panel title={t('profile.yourData')}>
-        <YourData />
-      </Panel>
+      <div className="grid items-start gap-6 xl:grid-cols-[3fr_2fr]">
+        <Panel title={t('profile.about')}>
+          <AboutForm />
+        </Panel>
+        <div className="space-y-6">
+          <Panel title={t('profile.display')}>
+            <Preferences />
+          </Panel>
+          <Panel title={t('profile.yourData')}>
+            <YourData />
+          </Panel>
+        </div>
+      </div>
     </div>
   );
 };

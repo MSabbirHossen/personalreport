@@ -67,7 +67,7 @@ export const StudentReportsPage: React.FC = () => {
   if (query.isError) return <ErrorState error={query.error} onRetry={query.refetch} />;
 
   return (
-    <div className="max-w-4xl space-y-8">
+    <div className="space-y-8">
       <PageHeader title={t('supervisor.studentReports', { name: query.data.studentName })} />
       {query.data.reports.length === 0 ? (
         <EmptyState title={t('supervisor.noStudentReports')} />
@@ -87,7 +87,7 @@ export const StudentReportsPage: React.FC = () => {
                       <span className="text-sm text-ink-soft">{t('supervisor.submittedOn', { date: formatDate(report.submittedAt) })}</span>
                     )}
                   </span>
-                  <Chip tone={display.tone}>{t(display.label)}</Chip>
+                  <Chip tone={display.tone} icon={display.icon}>{t(display.label)}</Chip>
                   <ChevronRight className="rtl-flip h-5 w-5 text-ink-soft" aria-hidden />
                 </Link>
               </li>
@@ -95,15 +95,19 @@ export const StudentReportsPage: React.FC = () => {
           })}
         </ul>
       )}
-      <section className="space-y-4">
-        <h2 className="text-lg font-bold">{t('nav.advice')}</h2>
-        <PermissionGate permission={PERMISSIONS.SUPERVISOR_ADVICE_CREATE}>
-          <AdviceForm studentId={studentId} onSent={advice.refetch} />
-        </PermissionGate>
-        {advice.isError && <ErrorState error={advice.error} onRetry={advice.refetch} />}
-        {advice.data?.advice.map((item) => (
-          <AdviceThread key={item.id} advice={item} onChanged={advice.refetch} />
-        ))}
+      <section className="grid items-start gap-7 xl:grid-cols-[2fr_3fr]">
+        <div className="space-y-4">
+          <h2 className="text-lg font-bold">{t('nav.advice')}</h2>
+          <PermissionGate permission={PERMISSIONS.SUPERVISOR_ADVICE_CREATE}>
+            <AdviceForm studentId={studentId} onSent={advice.refetch} />
+          </PermissionGate>
+        </div>
+        <div className="space-y-4">
+          {advice.isError && <ErrorState error={advice.error} onRetry={advice.refetch} />}
+          {advice.data?.advice.map((item) => (
+            <AdviceThread key={item.id} advice={item} onChanged={advice.refetch} />
+          ))}
+        </div>
       </section>
     </div>
   );

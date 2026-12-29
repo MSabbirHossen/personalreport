@@ -178,6 +178,9 @@ export const bn: TranslationSchema = {
     adminTitle: 'সংগঠন',
     adminBody: 'সদস্যদের আমন্ত্রণ দিন, দায়িত্ব পরিবর্তন করুন এবং কার দায়িত্বশীল কে হবেন ঠিক করুন।',
     openPeople: 'সদস্য পরিচালনা',
+    legendFull: 'পূরণ',
+    legendPartly: 'আংশিক',
+    legendEmpty: 'বাকি',
   },
   daily: {
     title: 'দৈনিক রিপোর্ট',
@@ -207,6 +210,7 @@ export const bn: TranslationSchema = {
     change: 'পার্থক্য',
     noDayBefore: 'আগের দিনের কোনো রিপোর্ট নেই।',
     gridHint: 'কোনো দিন খুলতে সেটি বেছে নিন।',
+    sections: 'রিপোর্টের অংশ',
   },
   plan: {
     title: 'মাসিক পরিকল্পনা',
@@ -220,9 +224,11 @@ export const bn: TranslationSchema = {
     sharing: 'শেয়ার করা হচ্ছে…',
     sharedDone: 'পরিকল্পনা দায়িত্বশীলের সাথে শেয়ার করা হয়েছে',
     notesPlaceholder: 'এই পরিকল্পনা সম্পর্কে দায়িত্বশীলকে যা জানাতে চান',
-    name: 'নাম',
+    startsIn: 'মাস শুরু হতে {count} দিন বাকি',
+    targetsSet: '{count}টি লক্ষ্য ঠিক করা হয়েছে',
   },
   outcome: {
+    daysFilled: '{total} দিনের মধ্যে {done} দিন পূরণ হয়েছে',
     title: 'মাসিক রিপোর্ট',
     subtitle: 'দৈনিক রিপোর্ট থেকে মোট হিসাব আসে। নিজের মূল্যায়ন লিখে জমা দিন।',
     draft: 'খসড়া',
@@ -310,7 +316,6 @@ export const bn: TranslationSchema = {
   },
   supervisor: {
     title: 'রিপোর্ট পর্যালোচনা',
-    summary: '{pending}টি পর্যালোচনার অপেক্ষায়। এ মাসে {approved}টি অনুমোদিত, {returned}টি ফেরত।',
     reportsTab: 'রিপোর্ট',
     studentsTab: 'আমার শিক্ষার্থী',
     waiting: 'অপেক্ষমাণ',
@@ -340,6 +345,8 @@ export const bn: TranslationSchema = {
     returnedDone: 'রিপোর্ট শিক্ষার্থীর কাছে ফেরত দেওয়া হয়েছে',
     reviewedNote: 'এই রিপোর্ট অনুমোদিত হয়েছে।',
     returnedNote: 'ফেরত দেওয়া হয়েছে। শিক্ষার্থীর পুনরায় জমার অপেক্ষায়।',
+    thisMonth: 'এ মাসে',
+    openFirst: 'প্রথমটি খুলুন',
   },
   people: {
     title: 'সদস্য',

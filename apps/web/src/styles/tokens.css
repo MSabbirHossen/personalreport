@@ -1,49 +1,49 @@
 /*
- * Design tokens. The look comes from the paper report book: a bottle-green cloth
- * cover (navigation), green-ruled pages (rows, not cards) and red ink reserved for
- * today and for things that need attention.
+ * Design tokens. Two greens and a red disc from the flags of Bangladesh and Saudi Arabia,
+ * set like a printed report book: serif type, square corners, double rules. Red is kept
+ * for today and for things that need attention.
  */
 :root {
   color-scheme: light;
 
-  --page: #eaf0ec;
+  --page: #f3f8f5;
   --sheet: #ffffff;
   --sheet-muted: #f3f7f4;
-  --ink: #14261f;
-  --ink-soft: #4b5f56;
-  --rule: #d2ded6;
-  --rule-strong: #788e83;
-  --primary: #0b5b45;
-  --primary-hover: #084635;
+  --ink: #0e2a20;
+  --ink-soft: #4a6157;
+  --rule: #cfded6;
+  --rule-strong: #6f887c;
+  --primary: #006a4e;
+  --primary-hover: #00452f;
   --primary-ink: #ffffff;
-  --primary-soft: #dcebe3;
-  --alert: #b3261e;
+  --primary-soft: #ddeee5;
+  --alert: #b9142c;
   --alert-soft: #fbe9e7;
   --caution: #7a4f00;
   --caution-soft: #fbf0d6;
-  --cover: #0b4a39;
-  --cover-active: #0f6049;
-  --cover-ink: #ffffff;
-  --cover-ink-soft: #bcd8cc;
+  /* The flags. The same in both themes, always with white on top */
+  --flag-bd: #006a4e;
+  --flag-ksa: #006c35;
+  --flag-red: #f42a41;
+  --flag-ink: #ffffff;
   --focus: #1458c8;
 
   /* Text sizes. --font-scale is the reader's own preference. */
   --font-scale: 1;
   --lh-body: 1.6;
   --lh-heading: 1.3;
-  --text-2xs: calc(0.75rem * var(--font-scale));
-  --text-xs: calc(0.8125rem * var(--font-scale));
-  --text-sm: calc(0.9375rem * var(--font-scale));
-  --text-base: calc(1.0625rem * var(--font-scale));
-  --text-lg: calc(1.1875rem * var(--font-scale));
-  --text-xl: calc(1.375rem * var(--font-scale));
-  --text-2xl: calc(1.625rem * var(--font-scale));
-  --text-3xl: calc(2rem * var(--font-scale));
-  --text-4xl: calc(2.625rem * var(--font-scale));
+  --text-2xs: calc(0.875rem * var(--font-scale));
+  --text-xs: calc(0.9375rem * var(--font-scale));
+  --text-sm: calc(1.0625rem * var(--font-scale));
+  --text-base: calc(1.1875rem * var(--font-scale));
+  --text-lg: calc(1.5rem * var(--font-scale));
+  --text-xl: calc(1.75rem * var(--font-scale));
+  --text-2xl: calc(2rem * var(--font-scale));
+  --text-3xl: calc(2.75rem * var(--font-scale));
+  --text-4xl: calc(3.375rem * var(--font-scale));
 
-  /* Anek Bangla draws Bangla and Latin in one design, so mixed lines sit together */
-  --font-ui: 'Anek Bangla Variable', 'Noto Sans Bengali', system-ui, sans-serif;
-  --font-arabic: 'IBM Plex Sans Arabic', 'Anek Bangla Variable', 'Noto Sans Arabic', system-ui, sans-serif;
+  /* Each script finds its own face: Playfair has only Latin, Tiro only Bangla after it, Naskh the Arabic */
+  --font-ui: 'Playfair Display Variable', 'Tiro Bangla', 'Noto Naskh Arabic Variable', 'Noto Serif Bengali', Georgia, serif;
 }
 
 :root[data-text-size="standard"] {
@@ -65,7 +65,7 @@
   --sheet: #1a2d25;
   --sheet-muted: #21372e;
   --ink: #e7f0ea;
-  --ink-soft: #a9beb3;
+  --ink-soft: #b4c8be;
   --rule: #30483d;
   --rule-strong: #6f8c7f;
   --primary: #7fcfac;
@@ -76,8 +76,5 @@
   --alert-soft: #46241f;
   --caution: #f0c46c;
   --caution-soft: #40351a;
-  --cover: #0b1a14;
-  --cover-active: #1c3a2e;
-  --cover-ink-soft: #9db8ab;
   --focus: #9cc2ff;
 }

@@ -5,18 +5,19 @@ import { getGroupTitle } from '@reportbd/shared';
 import { api } from '../services/api.js';
 import { useLanguage } from '../context/LanguageContext.js';
 import { DurationInput, NumberInput } from '../components/inputs.js';
+import { BandText, Disc, FlagBand, StatusSteps } from '../components/Flag.js';
 import { PrintHeader, PrintSignatures } from '../components/PrintParts.js';
 import { useMetricFormat } from '../components/PlanVsActual.js';
 import { UnsavedGuard } from '../components/UnsavedGuard.js';
-import { Chip, ErrorState, Field, Loading, MonthPicker, Notice, PageHeader } from '../components/ui.js';
-import { addMonths, currentMonthKey } from '../lib/dates.js';
+import { ErrorState, Field, Loading, MonthPicker, Notice, PageHeader } from '../components/ui.js';
+import { addMonths, currentMonthKey, todayKey } from '../lib/dates.js';
 import { errorKey } from '../lib/errors.js';
 import { GROUPS, plannableMetrics, Values, metricLabel, unitSuffix } from '../lib/metrics.js';
 import { useMonthParam } from '../lib/useMonthParam.js';
 import { printPage } from '../lib/platform.js';
 
 export const MonthlyPlanPage: React.FC = () => {
-  const { t, locale, formatMonthKey } = useLanguage();
+  const { t, locale, formatNumber, formatMonthKey } = useLanguage();
   const queryClient = useQueryClient();
   const format = useMetricFormat();
   // Next month can be planned ahead of time
@@ -59,11 +60,13 @@ export const MonthlyPlanPage: React.FC = () => {
   };
 
   const conflict = (save.error as any)?.code === 'CONFLICT';
+  const targetCount = Object.values(targets).filter((value) => typeof value === 'number').length;
+  const daysToGo = Math.round((Date.parse(`${month}-01`) - Date.parse(todayKey())) / 86_400_000);
   const status = locked ? 'accepted' : plan?.status === 'shared' ? 'shared' : 'draft';
 
   return (
     <div className="space-y-6">
-      <PageHeader title={t('plan.title')} subtitle={t('plan.subtitle')}>
+      <PageHeader title={t('plan.title')} subtitle={t('plan.subtitle')} band>
         <MonthPicker month={month} max={furthest} onChange={setMonth} />
         <button type="button" className="btn btn-quiet" onClick={printPage}>
           <Printer className="h-5 w-5" aria-hidden />
@@ -78,10 +81,20 @@ export const MonthlyPlanPage: React.FC = () => {
       ) : (
         <>
           <PrintHeader month={month} />
-          <p className="no-print flex flex-wrap items-center gap-3">
-            <strong>{formatMonthKey(month)}</strong>
-            <Chip tone={status === 'draft' ? 'neutral' : 'good'}>{t(`plan.${status}`)}</Chip>
-          </p>
+          <FlagBand
+            now={
+              <>
+                <Disc>{formatNumber(daysToGo > 0 ? daysToGo : targetCount)}</Disc>
+                <BandText>
+                  <h2 className="text-lg font-bold sm:text-xl">{formatMonthKey(month)}</h2>
+                  <p>{t(daysToGo > 0 ? 'plan.startsIn' : 'plan.targetsSet', { count: formatNumber(daysToGo > 0 ? daysToGo : targetCount) })}</p>
+                </BandText>
+              </>
+            }
+            record={
+              <StatusSteps steps={[t('plan.draft'), t('plan.shared'), t('plan.accepted')]} current={['draft', 'shared', 'accepted'].indexOf(status)} />
+            }
+          />
           {locked && <Notice>{t('errors.planLocked')}</Notice>}
 
           <form
@@ -91,13 +104,13 @@ export const MonthlyPlanPage: React.FC = () => {
               save.mutate(false);
             }}
           >
-            <fieldset disabled={locked || save.isPending} className="gap-5 lg:columns-2">
+            <fieldset disabled={locked || save.isPending} className="sheet gap-9 p-4 pb-0 sm:p-6 sm:pb-0 md:columns-2 xl:columns-3">
               {GROUPS.map((group) => {
                 const metrics = plannableMetrics(group);
                 if (metrics.length === 0) return null;
                 return (
-                  <section key={group.id} aria-labelledby={`plan-${group.id}`} className="sheet mb-5 break-inside-avoid overflow-hidden">
-                    <h2 id={`plan-${group.id}`} className="border-b-2 border-rule-strong px-4 py-3 font-bold">
+                  <section key={group.id} aria-labelledby={`plan-${group.id}`} className="mb-6 break-inside-avoid">
+                    <h2 id={`plan-${group.id}`} className="border-b border-rule pb-2.5 font-bold leading-snug text-primary">
                       {getGroupTitle(group, locale)}
                     </h2>
                     <div className="ruled">
@@ -112,7 +125,7 @@ export const MonthlyPlanPage: React.FC = () => {
                           onChange: (value: number | null) => edit({ targets: { ...targets, [metric.id]: value } }),
                         };
                         return (
-                          <div key={metric.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
+                          <div key={metric.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 py-2">
                             <label htmlFor={id} className="min-w-0 flex-1 basis-32 text-sm">
                               {label}
                               {unit && <span className="text-ink-soft"> ({unit})</span>}

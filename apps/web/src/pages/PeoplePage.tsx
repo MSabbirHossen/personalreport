@@ -88,7 +88,7 @@ const Members: React.FC = () => {
                         {t('people.restore')}
                       </button>
                     ) : (
-                      <button type="button" className="btn btn-quiet text-alert" onClick={() => setSuspending(member)}>
+                      <button type="button" className="btn btn-danger" onClick={() => setSuspending(member)}>
                         {t('people.suspend')}
                       </button>
                     )}
@@ -202,7 +202,7 @@ const Invitations: React.FC = () => {
         </div>
         {create.isError && <ErrorState error={create.error} />}
         {link && (
-          <div className="space-y-2 rounded-md border border-primary bg-primary-soft p-3">
+          <div className="space-y-2 bg-primary-soft p-4">
             <Field label={t('people.linkReady', { email: created.email })}>
               {(props) => <input {...props} readOnly dir="ltr" className="input" value={link} onFocus={(event) => event.target.select()} />}
             </Field>
@@ -327,7 +327,7 @@ export const PeoplePage: React.FC = () => {
   const [current, , , Content] = tabs.find(([id]) => id === params.get('tab')) ?? tabs[0];
 
   return (
-    <div className="max-w-4xl space-y-6">
+    <div className="space-y-6">
       <PageHeader title={t('people.title')} />
       <Segmented
         label={t('people.title')}

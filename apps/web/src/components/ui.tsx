@@ -1,12 +1,16 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Eye, EyeOff, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Eye, EyeOff, LucideIcon, X } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext.js';
 import { errorKey } from '../lib/errors.js';
 import { addMonths, currentMonthKey } from '../lib/dates.js';
+import { FlagRule } from './Flag.js';
 
-export const PageHeader: React.FC<{ title: string; subtitle?: string; children?: React.ReactNode }> = ({
+/** Every page opens with the two greens: a full band of its own (`band`), or a thin rule drawn here. */
+export const PageHeader: React.FC<{ title: string; subtitle?: string; band?: boolean; unread?: number; children?: React.ReactNode }> = ({
   title,
   subtitle,
+  band,
+  unread,
   children,
 }) => {
   const { t } = useLanguage();
@@ -15,13 +19,16 @@ export const PageHeader: React.FC<{ title: string; subtitle?: string; children?:
   }, [title, t]);
 
   return (
-    <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-      <div className="min-w-0 max-w-2xl">
-        <h1 className="text-2xl font-bold sm:text-3xl">{title}</h1>
-        {subtitle && <p className="no-print mt-1 text-sm text-ink-soft">{subtitle}</p>}
-      </div>
-      {children && <div className="no-print flex flex-wrap items-center gap-2">{children}</div>}
-    </header>
+    <div className="space-y-3.5">
+      <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+        <div className="min-w-0 max-w-2xl">
+          <h1 className="text-xl font-bold sm:text-3xl">{title}</h1>
+          {subtitle && <p className="no-print mt-1 text-sm text-ink-soft">{subtitle}</p>}
+        </div>
+        {children && <div className="no-print flex flex-wrap items-center gap-2">{children}</div>}
+      </header>
+      {!band && <FlagRule count={unread} />}
+    </div>
   );
 };
 
@@ -42,15 +49,24 @@ export const Notice: React.FC<{ tone?: Tone; children: React.ReactNode; action?:
 }) => (
   <div
     role={tone === 'alert' ? 'alert' : 'status'}
-    className={`no-print flex flex-wrap items-center justify-between gap-3 rounded-md border px-4 py-3 text-sm ${TONES[tone]}`}
+    className={`no-print flex flex-wrap items-center justify-between gap-3 border px-4 py-3 text-sm ${TONES[tone]}`}
   >
     <div className="min-w-0 flex-1 basis-60">{children}</div>
     {action}
   </div>
 );
 
-export const Chip: React.FC<{ tone?: Tone; children: React.ReactNode }> = ({ tone = 'neutral', children }) => (
-  <span className={`inline-block whitespace-nowrap rounded border px-2 py-0.5 text-xs font-semibold ${TONES[tone]}`}>
+const CHIPS: Record<Tone, string> = {
+  neutral: 'border-primary-soft bg-primary-soft',
+  good: 'border-primary-soft bg-primary-soft',
+  caution: 'border-rule-strong bg-sheet',
+  alert: 'border-alert bg-alert text-sheet',
+};
+
+/** Never colour alone: the words say it, and an icon can repeat it. */
+export const Chip: React.FC<{ tone?: Tone; icon?: LucideIcon; children: React.ReactNode }> = ({ tone = 'neutral', icon: Icon, children }) => (
+  <span className={`inline-flex items-center gap-1.5 whitespace-nowrap border px-2.5 py-0.5 text-xs font-semibold ${CHIPS[tone]}`}>
+    {Icon && <Icon className="h-4 w-4 shrink-0" aria-hidden />}
     {children}
   </span>
 );
@@ -111,7 +127,7 @@ export const Field: React.FC<FieldProps> = ({ label, hint, error, className = ''
       </label>
       {children({ id, 'aria-describedby': note ? `${id}-note` : undefined, 'aria-invalid': error ? true : undefined })}
       {note && (
-        <p id={`${id}-note`} className={`mt-1 text-xs ${error ? 'font-semibold text-alert' : 'text-ink-soft'}`}>
+        <p id={`${id}-note`} className={`field-note mt-1 text-xs ${error ? 'font-semibold text-alert' : 'text-ink-soft'}`}>
           {note}
         </p>
       )}
@@ -129,7 +145,7 @@ export const PasswordInput: React.FC<React.InputHTMLAttributes<HTMLInputElement>
         type="button"
         onClick={() => setVisible(!visible)}
         aria-label={t(visible ? 'common.hidePassword' : 'common.showPassword')}
-        className="absolute inset-y-0 end-0 flex w-11 items-center justify-center rounded text-ink-soft hover:text-ink"
+        className="absolute inset-y-0 end-0 flex w-11 items-center justify-center text-ink-soft hover:text-ink"
       >
         {visible ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
       </button>
@@ -150,16 +166,15 @@ export function Segmented<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <div role="group" aria-label={label} className="inline-flex flex-wrap rounded-md border border-rule-strong bg-sheet p-0.5">
+    <div role="group" aria-label={label} className="inline-flex flex-wrap border border-rule-strong bg-sheet p-0.5">
       {options.map((option) => (
         <button
           key={option.value}
           type="button"
           aria-pressed={option.value === value}
           onClick={() => onChange(option.value)}
-          className={`min-h-10 rounded px-3 text-sm font-semibold ${
-            option.value === value ? 'bg-primary text-primary-ink' : 'text-ink-soft hover:text-ink'
-          }`}
+          className={`min-h-10 px-3 text-sm font-semibold ${option.value === value ? 'bg-primary text-primary-ink' : 'text-ink-soft hover:text-ink'
+            }`}
         >
           {option.label}
         </button>
@@ -176,7 +191,7 @@ export const MonthPicker: React.FC<{ month: string; onChange: (month: string) =>
 }) => {
   const { t, formatMonthKey } = useLanguage();
   return (
-    <div className="inline-flex items-center rounded-md border border-rule-strong bg-sheet">
+    <div className="inline-flex items-center border border-rule-strong bg-sheet">
       <button type="button" className="btn btn-icon" aria-label={t('daily.previousMonth')} onClick={() => onChange(addMonths(month, -1))}>
         <ChevronLeft className="rtl-flip h-5 w-5" />
       </button>

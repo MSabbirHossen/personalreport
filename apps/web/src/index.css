@@ -1,6 +1,8 @@
-@import '@fontsource-variable/anek-bangla/wght.css';
-@import '@fontsource/ibm-plex-sans-arabic/400.css';
-@import '@fontsource/ibm-plex-sans-arabic/600.css';
+@import '@fontsource/tiro-bangla/400.css';
+@import '@fontsource/tiro-bangla/400-italic.css';
+@import '@fontsource-variable/playfair-display/wght.css';
+@import '@fontsource-variable/playfair-display/wght-italic.css';
+@import '@fontsource-variable/noto-naskh-arabic/wght.css';
 @import './styles/tokens.css';
 
 @tailwind base;
@@ -24,6 +26,10 @@
     background-color: var(--page);
     color: var(--ink);
     font-family: var(--font-ui);
+    /* Playfair's own figures hang below the line; these stand on it */
+    font-feature-settings: 'lnum';
+    /* Tiro Bangla has one weight: size and colour carry the emphasis, never a smeared fake bold */
+    font-synthesis: none;
     font-size: var(--text-base);
     line-height: var(--lh-body);
     -webkit-font-smoothing: antialiased;
@@ -36,17 +42,24 @@
     inset: 0 0 auto;
     z-index: 40;
     height: var(--safe-top);
-    background: var(--cover);
+    background: var(--flag-bd);
   }
 
-  /* Room for vowel signs above and below the line */
-  :lang(bn) {
+  /* Room for vowel signs above and below the line. On body alone, so headings and labels can sit tighter */
+  body:lang(bn) {
     line-height: 1.65;
   }
 
-  :lang(ar) {
-    font-family: var(--font-arabic);
+  body:lang(ar) {
     line-height: 1.75;
+  }
+
+  :lang(bn) strong {
+    font-size: 1.1em;
+  }
+
+  thead th {
+    color: var(--primary);
   }
 
   h1, h2, h3 {
@@ -75,7 +88,24 @@
   .sheet {
     background: var(--sheet);
     border: 1px solid var(--rule);
-    border-radius: 10px;
+  }
+
+  /* A field of one of the flags */
+  .flag {
+    color: var(--flag-ink);
+  }
+
+  .flag .field-note {
+    color: var(--flag-ink);
+  }
+
+  .flag :focus-visible {
+    outline-color: var(--flag-ink);
+  }
+
+  /* The rule under a heading in a printed ledger */
+  .double-rule {
+    border-bottom: 4px double var(--primary);
   }
 
   .btn {
@@ -86,7 +116,6 @@
     min-height: 44px;
     padding: 0.5rem 1rem;
     border: 1px solid transparent;
-    border-radius: 6px;
     font-size: var(--text-sm);
     font-weight: 600;
     line-height: 1.3;
@@ -118,6 +147,25 @@
     background: var(--sheet-muted);
   }
 
+  /* On a flag field, in either theme */
+  .btn-flag {
+    background: var(--flag-ink);
+    color: var(--flag-bd);
+  }
+
+  .btn-flag:not(:disabled):hover {
+    background: #ddeee5;
+  }
+
+  .btn-flag-quiet {
+    border-color: var(--flag-ink);
+    color: var(--flag-ink);
+  }
+
+  .btn-flag-quiet:not(:disabled):hover {
+    background: rgb(255 255 255 / 15%);
+  }
+
   .btn-danger {
     background: var(--sheet);
     border-color: var(--alert);
@@ -139,7 +187,6 @@
     min-height: 44px;
     padding: 0.5rem 0.75rem;
     border: 1px solid var(--rule-strong);
-    border-radius: 6px;
     background: var(--sheet);
     color: var(--ink);
   }
@@ -196,7 +243,6 @@
     margin: auto !important;
     padding: 1.5rem;
     border: 1px solid var(--rule);
-    border-radius: 10px;
     background: var(--sheet);
     color: var(--ink);
     box-shadow: 0 24px 60px rgb(8 30 22 / 35%);
@@ -213,8 +259,8 @@
     margin: 0 0 0 auto;
     padding: var(--safe-top) 0 env(safe-area-inset-bottom, 0px);
     border: 0;
-    background: var(--cover);
-    color: var(--cover-ink);
+    background: var(--sheet);
+    color: var(--ink);
   }
 
   .drawer::backdrop {

@@ -51,7 +51,7 @@ export const AuditLogPage: React.FC = () => {
   };
 
   return (
-    <div className="max-w-4xl space-y-6">
+    <div className="space-y-6">
       <PageHeader title={t('audit.title')} subtitle={t('audit.subtitle')} />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Field label={t('audit.action')}>

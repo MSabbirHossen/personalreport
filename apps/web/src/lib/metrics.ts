@@ -9,10 +9,11 @@ export type Values = Record<string, any>;
 
 export const isAnswered = (value: unknown) => value !== undefined && value !== null && value !== '';
 
-/** How many of the report's sections have at least one entry. */
-export function sectionsFilled(values: Values = {}): number {
-  return GROUPS.filter((group) => group.metrics.some((metric) => isAnswered(values[metric.id]))).length;
-}
+/** For each section of the report, whether it has at least one entry. */
+export const answeredSections = (values: Values = {}): boolean[] =>
+  GROUPS.map((group) => group.metrics.some((metric) => isAnswered(values[metric.id])));
+
+export const sectionsFilled = (values?: Values): number => answeredSections(values).filter(Boolean).length;
 
 /** Only quantities can be planned for; notes and yes/no answers cannot. */
 export const plannableMetrics = (group: MetricGroup) =>

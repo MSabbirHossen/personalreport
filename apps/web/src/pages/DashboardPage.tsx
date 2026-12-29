@@ -1,15 +1,16 @@
 import React from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { hasPermission, PERMISSIONS } from '@reportbd/shared';
 import { api } from '../services/api.js';
 import { useAuth } from '../context/AuthContext.js';
 import { useLanguage } from '../context/LanguageContext.js';
-import { MonthStrip } from '../components/MonthStrip.js';
+import { BandText, Disc, FlagBand } from '../components/Flag.js';
+import { MonthCalendar } from '../components/MonthCalendar.js';
 import { ProgressBar, ratioOf, useMetricFormat } from '../components/PlanVsActual.js';
 import { ErrorState, Loading, PageHeader } from '../components/ui.js';
 import { currentMonthKey, todayKey } from '../lib/dates.js';
-import { ALL_METRICS, SECTION_COUNT, sectionsFilled, metricLabel } from '../lib/metrics.js';
+import { ALL_METRICS, answeredSections, SECTION_COUNT, sectionsFilled, metricLabel } from '../lib/metrics.js';
 
 /** The totals people ask about first; the rest is on the monthly report. */
 const HEADLINE_METRICS = ['salah_jamaat_count', 'quran_study_ayat', 'academic_study_minutes', 'islamic_book_pages'];
@@ -22,8 +23,7 @@ const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title
 );
 
 const StudentHome: React.FC = () => {
-  const { t, locale, formatNumber, formatMonthKey } = useLanguage();
-  const navigate = useNavigate();
+  const { t, locale, formatNumber, formatDate, formatMonthKey } = useLanguage();
   const format = useMetricFormat();
   const month = currentMonthKey();
   const today = todayKey();
@@ -44,23 +44,35 @@ const StudentHome: React.FC = () => {
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <p>
-          {filledToday
-            ? t('home.todayDone', { done: formatNumber(filledToday), total: formatNumber(SECTION_COUNT) })
-            : t('home.todayEmpty')}
-        </p>
-        <Link to="/app/reports/daily" className={`btn ${filledToday ? 'btn-quiet' : 'btn-primary'}`}>
-          {t(filledToday ? 'home.editToday' : 'home.fillToday')}
-        </Link>
-      </div>
-
-      <Section title={formatMonthKey(month)}>
-        <MonthStrip month={month} reports={reports} onSelect={(day) => navigate(`/app/reports/daily?date=${day}`)} />
-        <p className="text-sm text-ink-soft">
-          {t('home.daysFilled', { done: formatNumber(daysFilled), total: formatNumber(Number(today.slice(8))) })}
-        </p>
-      </Section>
+      <FlagBand
+        now={
+          <>
+            <Disc size="lg" parts={answeredSections(reports[today]?.values)}>
+              {formatNumber(Number(today.slice(8)))}
+            </Disc>
+            <BandText>
+              <p className="text-sm">{formatDate(today, { weekday: 'long' })}</p>
+              <h2 className="text-lg font-bold sm:text-xl">
+                {filledToday
+                  ? t('home.todayDone', { done: formatNumber(filledToday), total: formatNumber(SECTION_COUNT) })
+                  : t('home.todayEmpty')}
+              </h2>
+              <Link to="/app/reports/daily" className="btn btn-flag">
+                {t(filledToday ? 'home.editToday' : 'home.fillToday')}
+              </Link>
+            </BandText>
+          </>
+        }
+        record={
+          <>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+              <h2 className="text-lg font-bold">{formatMonthKey(month)}</h2>
+              <p className="text-xs">{t('home.daysFilled', { done: formatNumber(daysFilled), total: formatNumber(Number(today.slice(8))) })}</p>
+            </div>
+            <MonthCalendar month={month} reports={reports} />
+          </>
+        }
+      />
 
       <div className="grid gap-8 lg:grid-cols-2">
         <Section title={t('home.monthSoFar')}>
@@ -68,16 +80,16 @@ const StudentHome: React.FC = () => {
             <ErrorState error={outcome.error} onRetry={outcome.refetch} />
           ) : (
             <>
-              <dl className="sheet ruled">
+              <dl className="ruled border-y border-rule">
                 {ALL_METRICS.filter((metric) => HEADLINE_METRICS.includes(metric.id)).map((metric) => {
                   const actual = outcome.data?.derivedValues?.[metric.id];
                   const ratio = ratioOf(actual, targets[metric.id]);
                   return (
-                    <div key={metric.id} className="px-4 py-3">
+                    <div key={metric.id} className="py-3.5">
                       <div className="flex items-baseline justify-between gap-4">
                         <dt className="text-sm">{metricLabel(metric, locale)}</dt>
                         <dd className="text-end">
-                          <strong className="tabular-nums">{format(metric, actual ?? 0)}</strong>{' '}
+                          <strong className="text-lg tabular-nums text-primary">{format(metric, actual ?? 0)}</strong>{' '}
                           <span className="text-sm text-ink-soft">
                             {ratio === null ? '' : t('home.ofTarget', { target: format(metric, targets[metric.id]) })}
                           </span>
@@ -102,9 +114,9 @@ const StudentHome: React.FC = () => {
         <Section title={t('home.latestAdvice')}>
           {latest ? (
             <>
-              <blockquote className="sheet px-4 py-3">
-                <p className="line-clamp-4 whitespace-pre-wrap">{latest.body}</p>
-                <footer className="mt-2 text-sm text-ink-soft">{latest.authorName}</footer>
+              <blockquote className="sheet p-5 sm:p-6">
+                <p className="line-clamp-6 whitespace-pre-wrap text-pretty italic">{latest.body}</p>
+                <footer className="mt-4 text-sm not-italic">{latest.authorName}</footer>
               </blockquote>
               <Link to="/app/advice" className="link text-sm">
                 {t('home.openAdvice')}
@@ -166,14 +178,17 @@ export const DashboardPage: React.FC = () => {
   const { user } = useAuth();
   const { t, formatDate } = useLanguage();
   const roles = user?.roles ?? [];
+  const isStudent = hasPermission(roles, PERMISSIONS.DAILY_REPORT_READ_OWN);
 
   return (
     <div className="space-y-8">
       <PageHeader
         title={t('home.greeting', { name: user?.name ?? '' })}
-        subtitle={formatDate(todayKey(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+        // The student's band already carries the date
+        subtitle={isStudent ? undefined : formatDate(todayKey(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+        band={isStudent}
       />
-      {hasPermission(roles, PERMISSIONS.DAILY_REPORT_READ_OWN) && <StudentHome />}
+      {isStudent && <StudentHome />}
       {hasPermission(roles, PERMISSIONS.SUPERVISOR_DASHBOARD_READ) && <SupervisorHome />}
       {hasPermission(roles, PERMISSIONS.ORG_USERS_READ) && (
         <Section title={t('home.adminTitle')}>

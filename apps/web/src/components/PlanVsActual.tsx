@@ -15,7 +15,7 @@ export function useMetricFormat() {
 }
 
 export const ProgressBar: React.FC<{ ratio: number }> = ({ ratio }) => (
-  <span className="block h-2 w-full overflow-hidden rounded-sm bg-primary-soft" aria-hidden>
+  <span className="block h-2 w-full overflow-hidden bg-primary-soft" aria-hidden>
     <span className="block h-full bg-primary" style={{ width: `${Math.min(100, ratio * 100)}%` }} />
   </span>
 );
@@ -38,7 +38,7 @@ export const PlanVsActual: React.FC<{ targets: Values; actuals: Values }> = ({ t
     <div className="sheet overflow-x-auto">
       <table className="w-full border-collapse text-sm">
         <thead>
-          <tr className="border-b-2 border-rule-strong text-start">
+          <tr className="double-rule text-start">
             <th scope="col" className={`${cell} text-start`}>{t('outcome.activity')}</th>
             <th scope="col" className={`${cell} text-end`}>{t('outcome.planned')}</th>
             <th scope="col" className={`${cell} text-end`}>{t('outcome.achieved')}</th>
@@ -61,7 +61,7 @@ export const PlanVsActual: React.FC<{ targets: Values; actuals: Values }> = ({ t
                   <tr key={metric.id} className="border-b border-rule last:border-b-0">
                     <th scope="row" className={`${cell} text-start font-normal`}>{metricLabel(metric, locale)}</th>
                     <td className={`${cell} text-end tabular-nums text-ink-soft`}>{format(metric, targets[metric.id])}</td>
-                    <td className={`${cell} text-end font-semibold tabular-nums`}>{format(metric, actuals[metric.id])}</td>
+                    <td className={`${cell} text-end text-base font-semibold tabular-nums text-primary`}>{format(metric, actuals[metric.id])}</td>
                     <td className={`${cell} hidden sm:table-cell`}>
                       {ratio !== null && (
                         <span className="flex items-center gap-3">

@@ -1,51 +1,46 @@
 import React, { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext.js';
-import { currentMonthKey, daysOfMonth, todayKey } from '../../lib/dates.js';
+import { todayKey } from '../../lib/dates.js';
+import { Disc } from '../Flag.js';
 import { BPSReportLogo } from '../common/BPSReportLogo.js';
 import { LanguagePicker } from '../Preferences.js';
 
-/** This month's page of the report book, with today marked: what the app is, before any words. */
-const LedgerPage: React.FC = () => {
-  const { formatNumber, formatMonthKey } = useLanguage();
-  const month = currentMonthKey();
-  const today = todayKey();
-  return (
-    <div aria-hidden className="max-w-md">
-      <p className="mb-2 font-semibold text-cover-ink-soft">{formatMonthKey(month)}</p>
-      <ol className="grid grid-cols-7 border-s border-t border-cover-ink-soft/40">
-        {daysOfMonth(month).map((day) => (
-          <li key={day} className="flex h-12 items-start border-b border-e border-cover-ink-soft/40 p-1.5 text-sm tabular-nums">
-            <span
-              className={`flex h-7 min-w-7 items-center justify-center rounded-full ${
-                day === today ? 'bg-[#b3261e] font-bold text-cover-ink' : day < today ? 'text-cover-ink' : 'text-cover-ink-soft'
-              }`}
-            >
-              {formatNumber(Number(day.slice(8)))}
-            </span>
-          </li>
-        ))}
-      </ol>
-    </div>
-  );
-};
+/** Eight-pointed stars, as on tiles and doors across the Muslim world. */
+const StarStrip: React.FC = () => (
+  <svg aria-hidden className="h-full w-full" fill="none" stroke="var(--flag-ink)" strokeWidth="1.5" strokeOpacity=".7">
+    <defs>
+      <pattern id="stars" width="72" height="72" patternUnits="userSpaceOnUse" x="6">
+        <path d="M36 6l9 9h12v12l9 9-9 9v12H45l-9 9-9-9H15V45l-9-9 9-9V15h12zM36 22l14 14-14 14-14-14z" />
+      </pattern>
+    </defs>
+    <rect width="100%" height="100%" fill="url(#stars)" stroke="none" />
+  </svg>
+);
 
 export const AuthFrame: React.FC<{ title: string; subtitle?: string; children: React.ReactNode }> = ({ title, subtitle, children }) => {
-  const { t } = useLanguage();
+  const { t, formatNumber } = useLanguage();
   useEffect(() => {
     document.title = `${title} | ${t('common.appTitle')}`;
   }, [title, t]);
 
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-      <aside className="hidden flex-col justify-between gap-10 bg-cover p-12 text-cover-ink lg:flex">
-        <BPSReportLogo size={44} />
+    <div className="min-h-dvh lg:grid lg:grid-cols-[minmax(0,5fr)_5.25rem_minmax(0,6fr)]">
+      <aside className="flag hidden flex-col justify-between gap-10 bg-flag-bd p-12 lg:flex">
+        <div className="self-start bg-flag-ink py-2 pe-4 ps-2.5 text-flag-bd">
+          <BPSReportLogo size={40} />
+        </div>
+        <div aria-hidden className="ps-[8%]">
+          <Disc size="xl">{formatNumber(Number(todayKey().slice(8)))}</Disc>
+        </div>
         <div>
           <p className="text-4xl font-bold leading-tight">{t('auth.coverLine')}</p>
-          <p className="mt-3 max-w-md text-cover-ink-soft">{t('auth.coverBody')}</p>
+          <p className="mt-3 max-w-md">{t('auth.coverBody')}</p>
         </div>
-        <LedgerPage />
       </aside>
+      <div className="hidden border-s-[6px] border-sheet bg-flag-ksa lg:block">
+        <StarStrip />
+      </div>
       <div className="flex min-h-dvh flex-col bg-sheet">
         <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:px-8 lg:justify-end">
           <BPSReportLogo size={36} className="lg:hidden" />

@@ -51,9 +51,9 @@ export const DeveloperInfoPage: React.FC = () => {
       </InfoSection>
       {CATEGORIES.map(([category, title]) => (
         <InfoSection key={category} title={t(title)}>
-          <ul className="sheet ruled">
+          <ul className="ruled border-y border-rule">
             {SOCIAL_LINKS.filter((item) => item.category === category).map((item) => (
-              <li key={item.name} className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 px-4 py-2.5">
+              <li key={item.name} className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 py-2.5">
                 <span className="font-semibold">{item.name}</span>
                 {item.link ? (
                   <a

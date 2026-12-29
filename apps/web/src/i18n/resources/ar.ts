@@ -178,6 +178,9 @@ export const ar: TranslationSchema = {
     adminTitle: 'المؤسسة',
     adminBody: 'ادعُ الأعضاء وغيّر الأدوار وحدّد من يشرف على من.',
     openPeople: 'إدارة الأعضاء',
+    legendFull: 'مكتمل',
+    legendPartly: 'جزئي',
+    legendEmpty: 'فارغ',
   },
   daily: {
     title: 'التقرير اليومي',
@@ -207,6 +210,7 @@ export const ar: TranslationSchema = {
     change: 'الفرق',
     noDayBefore: 'لا يوجد تقرير لليوم السابق.',
     gridHint: 'اختر يومًا لفتحه.',
+    sections: 'أقسام التقرير',
   },
   plan: {
     title: 'الخطة الشهرية',
@@ -220,9 +224,11 @@ export const ar: TranslationSchema = {
     sharing: 'جارٍ المشاركة…',
     sharedDone: 'تمت مشاركة الخطة مع مشرفك',
     notesPlaceholder: 'أي شيء ينبغي أن يعرفه مشرفك عن هذه الخطة',
-    name: 'الاسم',
+    startsIn: 'الأيام المتبقية لبداية الشهر: {count}',
+    targetsSet: 'عدد الأهداف المحددة: {count}',
   },
   outcome: {
+    daysFilled: 'تم ملء {done} من {total} يومًا',
     title: 'التقرير الشهري',
     subtitle: 'تُحسب المجاميع من تقاريرك اليومية. أضف تأملاتك ثم أرسل.',
     draft: 'مسودة',
@@ -310,7 +316,6 @@ export const ar: TranslationSchema = {
   },
   supervisor: {
     title: 'مراجعة التقارير',
-    summary: '{pending} بانتظار المراجعة. هذا الشهر: {approved} معتمدة و{returned} مُعادة.',
     reportsTab: 'التقارير',
     studentsTab: 'طلابي',
     waiting: 'بالانتظار',
@@ -340,6 +345,8 @@ export const ar: TranslationSchema = {
     returnedDone: 'أُعيد التقرير إلى الطالب',
     reviewedNote: 'تم اعتماد هذا التقرير.',
     returnedNote: 'أُعيد التقرير، بانتظار أن يرسله الطالب مجددًا.',
+    thisMonth: 'هذا الشهر',
+    openFirst: 'افتح الأول',
   },
   people: {
     title: 'الأعضاء',

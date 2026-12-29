@@ -12,7 +12,7 @@ export const AdvicePage: React.FC = () => {
 
   return (
     <div className="max-w-3xl space-y-6">
-      <PageHeader title={t('advice.title')} />
+      <PageHeader title={t('advice.title')} unread={query.data?.advice.filter((advice) => !advice.isAcknowledged).length} />
       {markRead.isError && <ErrorState error={markRead.error} />}
       {query.isPending ? (
         <Loading />
@@ -22,14 +22,14 @@ export const AdvicePage: React.FC = () => {
         <EmptyState title={t('advice.emptyTitle')}>{t('advice.emptyBody')}</EmptyState>
       ) : (
         query.data.advice.map((advice) => (
-          <AdviceThread key={advice.id} advice={advice} onChanged={query.refetch}>
+          <AdviceThread key={advice.id} advice={advice} onChanged={query.refetch} isNew={!advice.isAcknowledged}>
             {!advice.isAcknowledged && (
               <>
                 <button type="button" className="btn btn-quiet" disabled={markRead.isPending} onClick={() => markRead.mutate(advice.id)}>
                   {t('advice.markRead')}
                 </button>
                 <span className="self-center">
-                  <Chip tone="caution">{t('advice.isNew')}</Chip>
+                  <Chip tone="alert">{t('advice.isNew')}</Chip>
                 </span>
               </>
             )}

@@ -2,7 +2,7 @@
   "appId": "com.bpsreport.app",
   "appName": "BPS Report",
   "webDir": "www",
-  "backgroundColor": "#0b4a39",
+  "backgroundColor": "#006a4e",
   "plugins": {
     "SystemBars": {
       "style": "DARK",

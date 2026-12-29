@@ -22,15 +22,15 @@ export const NavigationList: React.FC<{ onNavigate?: () => void }> = ({ onNaviga
         to={item.href}
         onClick={onNavigate}
         className={({ isActive }: { isActive: boolean }) =>
-          `flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm -outline-offset-2 focus-visible:outline-cover-ink ${
-            isActive ? 'bg-cover-active font-bold text-cover-ink' : 'text-cover-ink-soft hover:text-cover-ink'
+          `flex min-h-11 items-center gap-3 px-3 py-2 text-sm -outline-offset-2 ${
+            isActive ? 'bg-flag-bd font-bold text-flag-ink' : 'hover:bg-primary-soft'
           }`
         }
       >
         <item.icon className="h-5 w-5 shrink-0" aria-hidden />
         <span className="flex-1">{t(item.labelKey)}</span>
         {item.id === 'nav-notifications' && unread > 0 && (
-          <span className="rounded-full bg-cover-ink px-2 text-xs font-bold text-cover">
+          <span className="min-w-6 rounded-full bg-alert px-1.5 text-center text-xs font-bold text-sheet">
             {formatNumber(unread)}
             <span className="sr-only"> {t('notifications.unread')}</span>
           </span>
@@ -44,17 +44,17 @@ export const NavigationList: React.FC<{ onNavigate?: () => void }> = ({ onNaviga
       <ul className="space-y-0.5">{common.filter((item) => item.id === 'nav-dashboard').map(link)}</ul>
       {work.map((group) => (
         <div key={group.id}>
-          <p className="px-3 pb-1 text-xs text-cover-ink-soft">{t(group.groupTitleKey)}</p>
+          <p className="px-3 pb-1 text-xs text-ink-soft">{t(group.groupTitleKey)}</p>
           <ul className="space-y-0.5">{group.items.map(link)}</ul>
         </div>
       ))}
-      <ul className="mt-auto space-y-0.5 border-t border-cover-ink-soft/30 pt-4">
+      <ul className="mt-auto space-y-0.5 border-t border-rule pt-4">
         {common.filter((item) => item.id !== 'nav-dashboard').map(link)}
         <li>
           <button
             type="button"
             onClick={logout}
-            className="flex min-h-11 w-full items-center gap-3 rounded-md px-3 py-2 text-start text-sm text-cover-ink-soft -outline-offset-2 hover:text-cover-ink focus-visible:outline-cover-ink"
+            className="flex min-h-11 w-full items-center gap-3 px-3 py-2 text-start text-sm -outline-offset-2 hover:bg-primary-soft"
           >
             <LogOut className="rtl-flip h-5 w-5 shrink-0" aria-hidden />
             {t('nav.signOut')}
@@ -66,8 +66,8 @@ export const NavigationList: React.FC<{ onNavigate?: () => void }> = ({ onNaviga
 };
 
 export const Sidebar: React.FC = () => (
-  <aside className="no-print sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-7 overflow-y-auto bg-cover p-4 text-cover-ink lg:flex">
-    <Link to="/app/home" className="rounded-md px-2 pt-2 focus-visible:outline-cover-ink">
+  <aside className="no-print sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-7 overflow-y-auto border-e border-rule bg-sheet p-4 lg:flex">
+    <Link to="/app/home" className="px-2 pt-2">
       <BPSReportLogo size={38} />
     </Link>
     <NavigationList />

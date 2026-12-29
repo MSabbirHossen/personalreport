@@ -16,15 +16,16 @@ const Message: React.FC<{ author: string; at: string; body: string }> = ({ autho
           {formatDate(at, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
         </time>
       </p>
-      <p className="mt-0.5 max-w-prose whitespace-pre-wrap break-words">{body}</p>
+      <p className="mt-0.5 max-w-prose whitespace-pre-wrap break-words text-pretty italic">{body}</p>
     </div>
   );
 };
 
 /** One piece of advice, its replies, and a box to answer. Used by both students and supervisors. */
-export const AdviceThread: React.FC<{ advice: any; onChanged: () => void; children?: React.ReactNode }> = ({
+export const AdviceThread: React.FC<{ advice: any; onChanged: () => void; isNew?: boolean; children?: React.ReactNode }> = ({
   advice,
   onChanged,
+  isNew,
   children,
 }) => {
   const { t, formatMonthKey } = useLanguage();
@@ -40,11 +41,11 @@ export const AdviceThread: React.FC<{ advice: any; onChanged: () => void; childr
   });
 
   return (
-    <article className="sheet space-y-4 p-4 sm:p-5">
+    <article className={`sheet space-y-4 p-4 sm:p-6 ${isNew ? 'border-t-[6px] border-t-primary' : ''}`}>
       {advice.monthKey && <p className="text-sm text-ink-soft">{t('advice.about', { month: formatMonthKey(advice.monthKey) })}</p>}
       <Message author={advice.authorName} at={advice.createdAt} body={advice.body} />
       {advice.replies?.length > 0 && (
-        <div className="space-y-4 border-s-2 border-rule ps-4">
+        <div className="ms-3 space-y-4 bg-page p-4 sm:ms-6">
           {advice.replies.map((item: any) => (
             <Message key={item.id} author={item.authorName} at={item.createdAt} body={item.body} />
           ))}
