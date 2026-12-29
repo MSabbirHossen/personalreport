@@ -40,6 +40,7 @@ export const ar: TranslationSchema = {
     decrease: 'إنقاص {name}',
     loadLatest: 'تحميل أحدث نسخة',
     unsaved: 'لديك تغييرات غير محفوظة',
+    offline: 'لا يوجد اتصال بالإنترنت. يمكنك متابعة القراءة، لكن لن يُحفظ شيء حتى يعود الاتصال.',
     leaveTitle: 'المغادرة دون حفظ؟',
     leaveBody: 'ستفقد التغييرات التي أجريتها في هذه الصفحة.',
     leaveConfirm: 'المغادرة دون حفظ',

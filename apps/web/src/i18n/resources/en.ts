@@ -39,6 +39,7 @@ export const en = {
     decrease: 'Decrease {name}',
     loadLatest: 'Load the latest version',
     unsaved: 'You have unsaved changes',
+    offline: 'No internet connection. You can keep reading, but nothing can be saved until you are back online.',
     leaveTitle: 'Leave without saving?',
     leaveBody: 'The changes you made on this page will be lost.',
     leaveConfirm: 'Leave without saving',
