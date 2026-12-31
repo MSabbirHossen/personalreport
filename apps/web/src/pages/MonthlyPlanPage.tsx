@@ -7,7 +7,7 @@ import { useLanguage } from '../context/LanguageContext.js';
 import { DurationInput, NumberInput } from '../components/inputs.js';
 import { BandText, Disc, FlagBand, StatusSteps } from '../components/Flag.js';
 import { PrintSheet } from '../components/PrintParts.js';
-import { useMetricFormat } from '../components/PlanVsActual.js';
+import { PlanTargets } from '../components/PlanVsActual.js';
 import { UnsavedGuard } from '../components/UnsavedGuard.js';
 import { ErrorState, Field, Loading, MonthPicker, Notice, PageHeader } from '../components/ui.js';
 import { addMonths, currentMonthKey, todayKey } from '../lib/dates.js';
@@ -19,7 +19,6 @@ import { printPage } from '../lib/platform.js';
 export const MonthlyPlanPage: React.FC = () => {
   const { t, locale, formatNumber, formatMonthKey } = useLanguage();
   const queryClient = useQueryClient();
-  const format = useMetricFormat();
   // Next month can be planned ahead of time
   const furthest = addMonths(currentMonthKey(), 1);
   const [month, setMonth] = useMonthParam(furthest);
@@ -198,18 +197,7 @@ export const MonthlyPlanPage: React.FC = () => {
       </div>
       {plan && (
         <PrintSheet title={t('plan.title')} month={month} status={t(`plan.${status}`)}>
-          <table>
-            <tbody>
-              {GROUPS.flatMap(plannableMetrics)
-                .filter((metric) => typeof targets[metric.id] === 'number')
-                .map((metric) => (
-                  <tr key={metric.id}>
-                    <th scope="row">{metricLabel(metric, locale)}</th>
-                    <td>{format(metric, targets[metric.id])}</td>
-                  </tr>
-                ))}
-            </tbody>
-          </table>
+          <PlanTargets targets={targets} />
           {notes && (
             <dl>
               <dt>{t('common.notes')}</dt>
