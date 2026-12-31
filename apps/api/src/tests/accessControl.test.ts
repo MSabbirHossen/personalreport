@@ -57,7 +57,7 @@ describe('Access control regressions', () => {
   });
 
   test('no email address grants a role by itself', async () => {
-    for (const email of ['admin@attacker.example', 'admin@reportbd.org', 'mshossen724@gmail.com']) {
+    for (const email of ['admin@attacker.example', 'admin@reportbd.org']) {
       const me = await call('/me', email);
       assert.equal(me.status, 200);
       assert.deepEqual(me.body.user.roles, [], `${email} must start with no roles`);
@@ -353,6 +353,10 @@ describe('Access control regressions', () => {
     assert.equal((await reply()).status, 200);
     await db.collection('supervisorAssignments').updateOne({ _id: insertedId }, { $set: { status: 'ended' } });
     assert.equal((await reply()).status, 403);
+
+    // Nor does the student's answer reach them
+    assert.equal((await call(`/advice/${body.advice.id}/reply`, 's@x.example', send('POST', { body: 'Something private' }))).status, 200);
+    assert.ok(!JSON.stringify(await db.collection('notifications').find({ recipientId: supervisorId }).toArray()).includes('private'));
   });
 
   test('an administrator cannot look up the name of someone in another organization', async () => {

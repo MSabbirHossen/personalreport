@@ -16,3 +16,10 @@ export async function canSuperviseStudent(db: Db, user: UserAuthContext, student
       });
   return Boolean(found);
 }
+
+/** The same question about someone who is not signed in right now, such as the author of old advice. */
+export async function stillSupervises(db: Db, orgId: string, userId: string, studentId: string): Promise<boolean> {
+  const membership = await db.collection('memberships').findOne({ orgId, userId, status: 'active' });
+  if (!membership) return false;
+  return canSuperviseStudent(db, { orgId, userId, roles: membership.roles } as UserAuthContext, studentId);
+}

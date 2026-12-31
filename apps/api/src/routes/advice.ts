@@ -7,7 +7,7 @@ import { logger } from '../lib/logger.js';
 import { AdviceQuerySchema, ReplyAdviceInputSchema, PERMISSIONS, hasPermission } from '@reportbd/shared';
 import { createInAppNotification } from '../services/notifications.js';
 import { logAuditEvent } from '../services/audit.js';
-import { canSuperviseStudent, isOrgAdmin } from '../services/studentAccess.js';
+import { canSuperviseStudent, isOrgAdmin, stillSupervises } from '../services/studentAccess.js';
 
 export const adviceRouter = Router();
 
@@ -167,22 +167,25 @@ adviceRouter.post('/:id/reply', requirePermission(PERMISSIONS.ADVICE_REPLY), asy
     const notifTitle = isStudent ? 'পরামর্শে শিক্ষার্থীর উত্তর' : 'পরামর্শে পর্যবেক্ষকের মন্তব্য';
     const notifMsg = `${user.name}: "${body.body.substring(0, 80)}${body.body.length > 80 ? '...' : ''}"`;
 
-    try {
-      await createInAppNotification(db, {
-        orgId: user.orgId!,
-        recipientId,
-        actorId: user.userId,
-        actorName: user.name,
-        type: 'advice_received',
-        title: notifTitle,
-        message: notifMsg,
-        link: isStudent ? `/supervisor/students/${advice.studentId}/reports` : '/app/advice',
-        targetType: 'advice',
-        targetId: id,
-        idempotencyKey: `advice_reply_${id}_${replyItem.id}`,
-      });
-    } catch (notifErr) {
-      logger.error('notification_failed', { reason: String(notifErr) });
+    // The message quotes the reply, so a former supervisor must not get it
+    if (!isStudent || (await stillSupervises(db, user.orgId!, advice.authorId, advice.studentId))) {
+      try {
+        await createInAppNotification(db, {
+          orgId: user.orgId!,
+          recipientId,
+          actorId: user.userId,
+          actorName: user.name,
+          type: 'advice_received',
+          title: notifTitle,
+          message: notifMsg,
+          link: isStudent ? `/supervisor/students/${advice.studentId}/reports` : '/app/advice',
+          targetType: 'advice',
+          targetId: id,
+          idempotencyKey: `advice_reply_${id}_${replyItem.id}`,
+        });
+      } catch (notifErr) {
+        logger.error('notification_failed', { reason: String(notifErr) });
+      }
     }
 
     // Record audit event
