@@ -12,7 +12,7 @@ import {
 } from '@reportbd/shared';
 import { currentMonthStart } from '../lib/dates.js';
 import { createInAppNotification } from '../services/notifications.js';
-import { logAuditEvent } from '../services/audit.js';
+import { auditActor, logAuditEvent } from '../services/audit.js';
 import { canSuperviseStudent, isOrgAdmin } from '../services/studentAccess.js';
 import { sensitiveOpsLimiter } from '../middleware/rateLimiter.js';
 
@@ -598,11 +598,8 @@ supervisorRouter.post('/reviews/:outcomeId', sensitiveOpsLimiter, requirePermiss
       logger.error('notification_failed', { reason: String(notifErr) });
     }
 
-    // Record audit event
     await logAuditEvent(db, {
-      orgId: user.orgId!,
-      actorId: user.userId,
-      actorRole: user.roles[0],
+      ...auditActor(req),
       action: body.action === 'acknowledge' ? 'review.acknowledged' : 'review.returned',
       entityType: 'monthlyOutcome',
       entityId: outcomeId,
@@ -614,8 +611,6 @@ supervisorRouter.post('/reviews/:outcomeId', sensitiveOpsLimiter, requirePermiss
         hasFeedback: Boolean(body.feedback),
         revision: updatedRevision,
       },
-      ip: req.ip,
-      userAgent: req.get('user-agent'),
     });
 
     res.json({
@@ -690,11 +685,8 @@ supervisorRouter.post('/advice', requirePermission(PERMISSIONS.SUPERVISOR_ADVICE
       logger.error('notification_failed', { reason: String(notifErr) });
     }
 
-    // Record audit event
     await logAuditEvent(db, {
-      orgId: user.orgId!,
-      actorId: user.userId,
-      actorRole: user.roles[0],
+      ...auditActor(req),
       action: 'advice.created',
       entityType: 'advice',
       entityId: adviceId,
@@ -703,8 +695,6 @@ supervisorRouter.post('/advice', requirePermission(PERMISSIONS.SUPERVISOR_ADVICE
         monthKey: body.monthKey,
         targetType: body.targetType,
       },
-      ip: req.ip,
-      userAgent: req.get('user-agent'),
     });
 
     res.json({
