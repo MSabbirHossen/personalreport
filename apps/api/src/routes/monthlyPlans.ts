@@ -3,7 +3,7 @@ import { AuthenticatedRequest, requirePermission } from '../middleware/auth.js';
 import { getDb } from '../db/mongo.js';
 import { sendRouteError } from '../lib/http.js';
 import { SaveMonthlyPlanInputSchema, PERMISSIONS } from '@reportbd/shared';
-import { logAuditEvent } from '../services/audit.js';
+import { auditActor, logAuditEvent } from '../services/audit.js';
 import { notifySupervisors } from '../services/notifications.js';
 
 export const monthlyPlansRouter = Router();
@@ -200,17 +200,12 @@ monthlyPlansRouter.post('/:month/share', requirePermission(PERMISSIONS.MONTHLY_P
       idempotencyKey: `plan_${user.userId}_${month}_shared_${existing?.revision}`,
     });
 
-    // Record audit event
     await logAuditEvent(db, {
-      orgId: user.orgId!,
-      actorId: user.userId,
-      actorRole: user.roles[0],
+      ...auditActor(req),
       action: 'plan.shared',
       entityType: 'monthlyPlan',
       entityId: `${user.userId}_${month}`,
       metadata: { monthKey: month },
-      ip: req.ip,
-      userAgent: req.get('user-agent'),
     });
 
     res.json({ success: true, message: 'Plan shared with supervisor' });
