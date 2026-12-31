@@ -253,6 +253,9 @@ describe('Access control regressions', () => {
     for (const name of ['advice', 'monthlyOutcomes', 'notifications', 'auditEvents', 'invitations', 'users']) {
       assert.ok(!/leaving/i.test(JSON.stringify(await db.collection(name).find().toArray())), `${name} still names the person`);
     }
+    const ownActions = await db.collection('auditEvents').find({ actorId: leavingId }).toArray();
+    assert.ok(ownActions.length > 1);
+    assert.ok(ownActions.every((e: any) => !e.ip && !e.userAgent), 'the log still holds the address or device of a deleted person');
     const log = await call('/organization/audit-events?action=invitation.created', 'boss@x.example');
     assert.deepEqual(log.body.events.map((e: any) => e.metadata.email).sort(), ['[deleted]', 'staying@x.example']);
   });
