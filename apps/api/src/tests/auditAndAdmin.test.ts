@@ -5,147 +5,13 @@ import { app } from '../app.js';
 import { setCustomTokenVerifier } from '../middleware/auth.js';
 import { setTestDb } from '../db/mongo.js';
 import { ObjectId } from 'mongodb';
-
-class MockCollection {
-  private docs: any[] = [];
-  private uniqueIndexes: Array<string[]> = [];
-
-  constructor(initialDocs: any[] = []) {
-    this.docs = JSON.parse(JSON.stringify(initialDocs));
-  }
-
-  addUniqueIndex(fields: string[]) {
-    this.uniqueIndexes.push(fields);
-  }
-
-  async findOne(query: any = {}): Promise<any | null> {
-    const found = this.docs.find((d) => this.matchQuery(d, query));
-    return found ? JSON.parse(JSON.stringify(found)) : null;
-  }
-
-  find(query: any = {}) {
-    let results = this.docs.filter((d) => this.matchQuery(d, query));
-    const chain: any = {
-      toArray: async () => JSON.parse(JSON.stringify(results)),
-      sort: (sortSpec: any = {}) => {
-        results = [...results].sort((a, b) => {
-          for (const k of Object.keys(sortSpec)) {
-            if (a[k] < b[k]) return sortSpec[k] === 1 ? -1 : 1;
-            if (a[k] > b[k]) return sortSpec[k] === 1 ? 1 : -1;
-          }
-          return 0;
-        });
-        return chain;
-      },
-      skip: (n: number) => {
-        results = results.slice(n);
-        return chain;
-      },
-      limit: (n: number) => {
-        results = results.slice(0, n);
-        return chain;
-      },
-    };
-    return chain;
-  }
-
-  async countDocuments(query: any = {}): Promise<number> {
-    return this.docs.filter((d) => this.matchQuery(d, query)).length;
-  }
-
-  async insertOne(doc: any): Promise<{ insertedId: ObjectId }> {
-    for (const fields of this.uniqueIndexes) {
-      const hasUndefined = fields.some((f) => doc[f] === undefined || doc[f] === null);
-      if (hasUndefined) continue;
-
-      const matchKey: any = {};
-      for (const f of fields) {
-        matchKey[f] = doc[f];
-      }
-      const existing = this.docs.find((d) => this.matchQuery(d, matchKey));
-      if (existing) {
-        const err: any = new Error(`E11000 duplicate key error: ${fields.join(', ')}`);
-        err.code = 11000;
-        throw err;
-      }
-    }
-
-    const inserted = {
-      ...doc,
-      _id: doc._id || new ObjectId(),
-    };
-    this.docs.push(inserted);
-    return { insertedId: inserted._id };
-  }
-
-  async updateOne(query: any, update: any, options: any = {}): Promise<{ matchedCount: number; modifiedCount: number }> {
-    const idx = this.docs.findIndex((d) => this.matchQuery(d, query));
-    if (idx === -1) {
-      if (options.upsert) {
-        const newDoc = {
-          _id: new ObjectId(),
-          ...(update.$set || {}),
-          ...(update.$setOnInsert || {}),
-        };
-        this.docs.push(newDoc);
-        return { matchedCount: 0, modifiedCount: 1 };
-      }
-      return { matchedCount: 0, modifiedCount: 0 };
-    }
-
-    const target = this.docs[idx];
-    if (update.$set) {
-      Object.assign(target, update.$set);
-    }
-    return { matchedCount: 1, modifiedCount: 1 };
-  }
-
-  private matchQuery(doc: any, query: any): boolean {
-    for (const key of Object.keys(query)) {
-      const qVal = query[key];
-      if (typeof qVal === 'object' && qVal !== null) {
-        if ('$in' in qVal) {
-          const arr = qVal.$in.map((item: any) => (item?.toString ? item.toString() : item));
-          const docVal = doc[key]?.toString ? doc[key].toString() : doc[key];
-          if (!arr.includes(docVal)) return false;
-          continue;
-        }
-        if ('$gte' in qVal && doc[key] < qVal.$gte) return false;
-        if ('$lte' in qVal && doc[key] > qVal.$lte) return false;
-        if ('$gt' in qVal && doc[key] <= qVal.$gt) return false;
-        if ('$lt' in qVal && doc[key] >= qVal.$lt) return false;
-        continue;
-      }
-
-      if (key === '_id') {
-        const docId = doc._id?.toString ? doc._id.toString() : doc._id;
-        const targetId = qVal?.toString ? qVal.toString() : qVal;
-        if (docId !== targetId) return false;
-        continue;
-      }
-
-      if (doc[key] !== qVal) return false;
-    }
-    return true;
-  }
-}
-
-class MockDb {
-  collections: Record<string, MockCollection> = {};
-
-  collection(name: string): MockCollection {
-    if (!this.collections[name]) {
-      this.collections[name] = new MockCollection();
-    }
-    return this.collections[name];
-  }
-}
+import { FakeDb } from './helpers/fakeDb.js';
 
 describe('Administrative Audit Log Explorer (ADMIN-07)', () => {
   let server: Server;
   let port: number;
   let baseUrl: string;
-  let mockDb: MockDb;
+  let mockDb: FakeDb;
 
   const testOrgId = 'org_dhaka_central';
   const otherOrgId = 'org_chittagong';
@@ -179,7 +45,7 @@ describe('Administrative Audit Log Explorer (ADMIN-07)', () => {
   };
 
   before(async () => {
-    mockDb = new MockDb();
+    mockDb = new FakeDb();
     setTestDb(mockDb as any);
 
     setCustomTokenVerifier(async (token: string) => {
