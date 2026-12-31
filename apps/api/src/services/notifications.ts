@@ -1,4 +1,4 @@
-import { NotificationType } from '@reportbd/shared';
+import { NotificationType, UserAuthContext } from '@reportbd/shared';
 import { logger } from '../lib/logger.js';
 
 export interface CreateNotificationParams {
@@ -15,17 +15,13 @@ export interface CreateNotificationParams {
   idempotencyKey?: string;
 }
 
-/**
- * Idempotently creates an in-app notification for a user.
- * Duplicate requests matching (orgId, recipientId, idempotencyKey) return existing notification.
- */
+/** Creates a notification. The same idempotencyKey for the same person never creates a second one. */
 export async function createInAppNotification(
   db: any,
   params: CreateNotificationParams
 ): Promise<{ id: string; isDuplicate: boolean }> {
   const collection = db.collection('notifications');
 
-  // Check idempotency key if provided
   if (params.idempotencyKey) {
     const existing = await collection.findOne({
       orgId: params.orgId,
@@ -59,7 +55,7 @@ export async function createInAppNotification(
     const result = await collection.insertOne(doc);
     return { id: result.insertedId.toString(), isDuplicate: false };
   } catch (err: any) {
-    // If unique index on idempotencyKey tripped concurrently
+    // A simultaneous request created it first
     if (err.code === 11000 && params.idempotencyKey) {
       const existing = await collection.findOne({
         orgId: params.orgId,
@@ -74,28 +70,30 @@ export async function createInAppNotification(
   }
 }
 
-/** Tells every supervisor currently assigned to the student. A failure is logged, never passed on to the student. */
-export async function notifySupervisors(
-  db: any,
-  student: { userId: string; orgId?: string; name: string },
-  notice: Pick<CreateNotificationParams, 'type' | 'title' | 'message' | 'targetType' | 'targetId' | 'idempotencyKey'>
-): Promise<void> {
+type Notice = Pick<
+  CreateNotificationParams,
+  'recipientId' | 'type' | 'title' | 'message' | 'link' | 'targetType' | 'targetId' | 'idempotencyKey'
+>;
+
+/** Notifies someone about what `actor` did. A failure is logged and does not stop the action itself. */
+export async function notify(db: any, actor: UserAuthContext, notice: Notice): Promise<void> {
   try {
-    const assignments = await db
-      .collection('supervisorAssignments')
-      .find({ orgId: student.orgId, studentId: student.userId, status: 'active' })
-      .toArray();
-    for (const { supervisorId } of assignments) {
-      await createInAppNotification(db, {
-        ...notice,
-        orgId: student.orgId!,
-        recipientId: supervisorId,
-        actorId: student.userId,
-        actorName: student.name,
-        link: `/supervisor/students/${student.userId}/reports`,
-      });
-    }
+    await createInAppNotification(db, { ...notice, orgId: actor.orgId!, actorId: actor.userId, actorName: actor.name });
   } catch (err) {
     logger.error('notification_failed', { reason: String(err) });
   }
+}
+
+/** Tells every supervisor currently assigned to the student. */
+export async function notifySupervisors(
+  db: any,
+  student: UserAuthContext,
+  notice: Omit<Notice, 'recipientId' | 'link'>
+): Promise<void> {
+  const assignments = await db
+    .collection('supervisorAssignments')
+    .find({ orgId: student.orgId, studentId: student.userId, status: 'active' })
+    .toArray();
+  const link = `/supervisor/students/${student.userId}/reports`;
+  await Promise.all(assignments.map((a: any) => notify(db, student, { ...notice, recipientId: a.supervisorId, link })));
 }

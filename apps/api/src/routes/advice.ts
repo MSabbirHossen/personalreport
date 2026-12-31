@@ -3,9 +3,8 @@ import { ObjectId } from 'mongodb';
 import { AuthenticatedRequest, requirePermission, requireAnyPermission } from '../middleware/auth.js';
 import { getDb } from '../db/mongo.js';
 import { parseObjectId, sendRouteError } from '../lib/http.js';
-import { logger } from '../lib/logger.js';
 import { AdviceQuerySchema, ReplyAdviceInputSchema, PERMISSIONS, hasPermission } from '@reportbd/shared';
-import { createInAppNotification } from '../services/notifications.js';
+import { notify } from '../services/notifications.js';
 import { auditActor, logAuditEvent } from '../services/audit.js';
 import { canSuperviseStudent, isOrgAdmin, stillSupervises } from '../services/studentAccess.js';
 
@@ -159,23 +158,16 @@ adviceRouter.post('/:id/reply', requirePermission(PERMISSIONS.ADVICE_REPLY), asy
 
     // The message quotes the reply, so a former supervisor must not get it
     if (!isStudent || (await stillSupervises(db, user.orgId!, advice.authorId, advice.studentId))) {
-      try {
-        await createInAppNotification(db, {
-          orgId: user.orgId!,
-          recipientId,
-          actorId: user.userId,
-          actorName: user.name,
-          type: 'advice_received',
-          title: notifTitle,
-          message: notifMsg,
-          link: isStudent ? `/supervisor/students/${advice.studentId}/reports` : '/app/advice',
-          targetType: 'advice',
-          targetId: id,
-          idempotencyKey: `advice_reply_${id}_${replyItem.id}`,
-        });
-      } catch (notifErr) {
-        logger.error('notification_failed', { reason: String(notifErr) });
-      }
+      await notify(db, user, {
+        recipientId,
+        type: 'advice_received',
+        title: notifTitle,
+        message: notifMsg,
+        link: isStudent ? `/supervisor/students/${advice.studentId}/reports` : '/app/advice',
+        targetType: 'advice',
+        targetId: id,
+        idempotencyKey: `advice_reply_${id}_${replyItem.id}`,
+      });
     }
 
     await logAuditEvent(db, {
