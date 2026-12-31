@@ -29,7 +29,6 @@ export const MonthlyPlanPage: React.FC = () => {
   const plan = query.data;
   const targets: Values = dirty ? draft.targets : plan?.targets ?? {};
   const notes = dirty ? draft.notes : plan?.notes ?? '';
-  const locked = plan?.status === 'acknowledged';
 
   const save = useMutation({
     mutationFn: async (share: boolean) => {
@@ -61,7 +60,7 @@ export const MonthlyPlanPage: React.FC = () => {
   const conflict = (save.error as any)?.code === 'CONFLICT';
   const targetCount = Object.values(targets).filter((value) => typeof value === 'number').length;
   const daysToGo = Math.round((Date.parse(`${month}-01`) - Date.parse(todayKey())) / 86_400_000);
-  const status = locked ? 'accepted' : plan?.status === 'shared' ? 'shared' : 'draft';
+  const status = plan?.status === 'shared' ? 'shared' : 'draft';
 
   return (
     <>
@@ -91,13 +90,9 @@ export const MonthlyPlanPage: React.FC = () => {
                 </>
               }
               record={
-                <StatusSteps
-                  steps={[t('plan.draft'), t('plan.shared'), ...(locked ? [t('plan.accepted')] : [])]}
-                  current={['draft', 'shared', 'accepted'].indexOf(status)}
-                />
+                <StatusSteps steps={[t('plan.draft'), t('plan.shared')]} current={status === 'shared' ? 1 : 0} />
               }
             />
-            {locked && <Notice>{t('errors.planLocked')}</Notice>}
 
             <form
               className="space-y-5"
@@ -106,7 +101,7 @@ export const MonthlyPlanPage: React.FC = () => {
                 save.mutate(false);
               }}
             >
-              <fieldset disabled={locked || save.isPending} className="sheet gap-9 p-4 pb-0 sm:p-6 sm:pb-0 md:columns-2 xl:columns-3">
+              <fieldset disabled={save.isPending} className="sheet gap-9 p-4 pb-0 sm:p-6 sm:pb-0 md:columns-2 xl:columns-3">
                 {GROUPS.map((group) => {
                   const metrics = plannableMetrics(group);
                   if (metrics.length === 0) return null;
@@ -148,7 +143,7 @@ export const MonthlyPlanPage: React.FC = () => {
                     {...props}
                     rows={3}
                     maxLength={1000}
-                    disabled={locked || save.isPending}
+                    disabled={save.isPending}
                     className="input"
                     placeholder={t('plan.notesPlaceholder')}
                     value={notes}
@@ -172,24 +167,21 @@ export const MonthlyPlanPage: React.FC = () => {
                 </Notice>
               )}
               {save.isSuccess && !dirty && <Notice tone="good">{t(save.variables ? 'plan.sharedDone' : 'plan.saved')}</Notice>}
-              {!locked && (
-                <div className="flex flex-wrap items-center gap-2">
-                  <button type="submit" className={`btn ${dirty ? 'btn-primary' : 'btn-quiet'}`} disabled={!dirty || save.isPending}>
-                    {t(save.isPending && !save.variables ? 'common.saving' : 'plan.save')}
-                  </button>
-                  <button
-                    type="button"
-                    className={`btn ${dirty ? 'btn-quiet' : 'btn-primary'}`}
-                    disabled={save.isPending || (status === 'shared' && !dirty) || !Object.values(targets).some((v) => typeof v === 'number')}
-                    onClick={() => save.mutate(true)}
-                  >
-                    {t(save.isPending && save.variables ? 'plan.sharing' : 'plan.share')}
-                  </button>
-                  {dirty && <span className="text-sm text-ink-soft">{t('common.unsaved')}</span>}
-                </div>
-              )}
+              <div className="flex flex-wrap items-center gap-2">
+                <button type="submit" className={`btn ${dirty ? 'btn-primary' : 'btn-quiet'}`} disabled={!dirty || save.isPending}>
+                  {t(save.isPending && !save.variables ? 'common.saving' : 'plan.save')}
+                </button>
+                <button
+                  type="button"
+                  className={`btn ${dirty ? 'btn-quiet' : 'btn-primary'}`}
+                  disabled={save.isPending || (status === 'shared' && !dirty) || !Object.values(targets).some((v) => typeof v === 'number')}
+                  onClick={() => save.mutate(true)}
+                >
+                  {t(save.isPending && save.variables ? 'plan.sharing' : 'plan.share')}
+                </button>
+                {dirty && <span className="text-sm text-ink-soft">{t('common.unsaved')}</span>}
+              </div>
             </form>
-
           </>
         )}
         {/* Last, because the closed dialog would otherwise push the page down */}

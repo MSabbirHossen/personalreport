@@ -18,7 +18,6 @@ const MESSAGE_KEYS: Record<string, string> = {
   TOO_MANY_REQUESTS: 'errors.tooMany',
   ACCOUNT_SUSPENDED: 'errors.suspended',
   MEMBERSHIP_SUSPENDED: 'errors.suspended',
-  PLAN_LOCKED: 'errors.planLocked',
   IMMUTABLE_OUTCOME: 'errors.reportLocked',
   INVALID_STATE_TRANSITION: 'errors.reportLocked',
   INVITATION_NOT_FOUND: 'errors.inviteExpired',
