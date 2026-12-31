@@ -304,4 +304,18 @@ describe('Access control regressions', () => {
     const { summary } = (await call('/supervisor/dashboard', 'sup@x.example')).body;
     assert.equal(summary.acknowledgedThisMonthCount, 1);
   });
+
+  test('a second device cannot replace a first save it has never seen', async () => {
+    await addMember('s@x.example', ['student']);
+    const day = (values: unknown) => call('/daily-reports/2026-10-01', 's@x.example', send('PUT', { values }));
+    assert.equal((await day({ quran_study_ayat: 5 })).status, 200);
+    assert.equal((await day({ quran_study_ayat: 1 })).body.code, 'CONFLICT');
+    for (const [path, body] of [
+      ['/monthly-plans/2026-10', { targets: { quran_study_ayat: 5 } }],
+      ['/monthly-outcomes/2026-10', { reflections: { achievements: 'a' } }],
+    ] as const) {
+      assert.equal((await call(path, 's@x.example', send('PUT', body))).status, 200);
+      assert.equal((await call(path, 's@x.example', send('PUT', body))).body.code, 'CONFLICT', path);
+    }
+  });
 });

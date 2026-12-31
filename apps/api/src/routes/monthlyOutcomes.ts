@@ -123,8 +123,8 @@ monthlyOutcomesRouter.put('/:month', requirePermission(PERMISSIONS.MONTHLY_OUTCO
       return;
     }
 
-    // Optimistic concurrency check
-    if (existing && body.revision !== undefined && body.revision !== existing.revision) {
+    // No revision means the device believes nothing is saved yet, so it conflicts too
+    if (existing && (body.revision ?? 0) !== existing.revision) {
       res.status(409).json({
         code: 'CONFLICT',
         message: 'Monthly outcome was modified on another device. Please reload.',
