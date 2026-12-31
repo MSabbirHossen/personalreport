@@ -11,7 +11,7 @@ import {
   PERMISSIONS,
 } from '@reportbd/shared';
 import { notifySupervisors } from '../services/notifications.js';
-import { logAuditEvent } from '../services/audit.js';
+import { auditActor, logAuditEvent } from '../services/audit.js';
 
 export const monthlyOutcomesRouter = Router();
 
@@ -305,11 +305,8 @@ monthlyOutcomesRouter.post('/:month/submit', requirePermission(PERMISSIONS.MONTH
       idempotencyKey: `outcome_${user.userId}_${month}_submitted_${nextRevision}`,
     });
 
-    // Record audit event
     await logAuditEvent(db, {
-      orgId: user.orgId!,
-      actorId: user.userId,
-      actorRole: user.roles[0],
+      ...auditActor(req),
       action: 'report.submitted',
       entityType: 'monthlyOutcome',
       entityId: `${user.userId}_${month}`,
@@ -318,8 +315,6 @@ monthlyOutcomesRouter.post('/:month/submit', requirePermission(PERMISSIONS.MONTH
         dailyReportsCount: dailyDocs.length,
         revision: nextRevision,
       },
-      ip: req.ip,
-      userAgent: req.get('user-agent'),
     });
 
     res.json({
