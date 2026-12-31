@@ -178,14 +178,12 @@ describe('Authentication, Authorization & Security Quality Gates', () => {
     assert.equal(saveRes.status, 200);
 
     // Student 2 queries 2026-09-15
-    const s2Get = await fetch(`${baseUrl}/api/v1/daily-reports/2026-09-15`, {
+    const s2Get = await fetch(`${baseUrl}/api/v1/daily-reports?month=2026-09`, {
       headers: { Authorization: 'Bearer token-student-2' },
     });
     assert.equal(s2Get.status, 200);
     const s2Data = await s2Get.json();
-    // Student 2 must see empty status for their own record, not Student 1's values
-    assert.equal(s2Data.status, 'empty');
-    assert.deepEqual(s2Data.values, {});
+    assert.deepEqual(s2Data.reports, {}, "Student 1's report must not be visible");
   });
 
   // Test 6: Cross-organization tenant isolation
@@ -230,12 +228,12 @@ describe('Authentication, Authorization & Security Quality Gates', () => {
     });
 
     // Student in Org Alpha queries 2026-09-10
-    const res = await fetch(`${baseUrl}/api/v1/daily-reports/2026-09-10`, {
+    const res = await fetch(`${baseUrl}/api/v1/daily-reports?month=2026-09`, {
       headers: { Authorization: 'Bearer token-student-1' },
     });
     const data = await res.json();
     // Org Alpha student cannot view Org Beta report
-    assert.equal(data.status, 'empty');
+    assert.deepEqual(data.reports, {});
   });
 
   // Test 7: Supervisor cannot review an unassigned student

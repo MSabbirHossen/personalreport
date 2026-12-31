@@ -51,49 +51,6 @@ dailyReportsRouter.get('/', requirePermission(PERMISSIONS.DAILY_REPORT_READ_OWN)
   }
 });
 
-// GET /api/v1/daily-reports/:date
-dailyReportsRouter.get('/:date', requirePermission(PERMISSIONS.DAILY_REPORT_READ_OWN), async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const date = req.params.date as string;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-      res.status(400).json({ code: 'INVALID_DATE', message: 'Date format must be YYYY-MM-DD' });
-      return;
-    }
-
-    const user = req.user!;
-    const db = await getDb();
-
-    const report = await db.collection('dailyReports').findOne({
-      orgId: user.orgId!,
-      studentId: user.userId,
-      dateKey: date,
-    });
-
-    if (!report) {
-      res.json({
-        dateKey: date,
-        values: {},
-        revision: 0,
-        status: 'empty',
-      });
-      return;
-    }
-
-    res.json({
-      dateKey: report.dateKey,
-      values: report.values,
-      revision: report.revision,
-      status: report.status,
-      templateVersionId: report.templateVersionId,
-      lastSavedAt: report.lastSavedAt,
-      createdAt: report.createdAt || report.lastSavedAt,
-      updatedAt: report.updatedAt || report.lastSavedAt,
-    });
-  } catch (err: any) {
-    sendRouteError(res, err, 'FETCH_FAILED');
-  }
-});
-
 // PUT /api/v1/daily-reports/:date
 dailyReportsRouter.put('/:date', requirePermission(PERMISSIONS.DAILY_REPORT_WRITE_OWN), async (req: AuthenticatedRequest, res: Response) => {
   try {
@@ -264,28 +221,5 @@ dailyReportsRouter.put('/:date', requirePermission(PERMISSIONS.DAILY_REPORT_WRIT
     });
   } catch (err: any) {
     sendRouteError(res, err, 'SAVE_FAILED');
-  }
-});
-
-// GET /api/v1/daily-reports/:date/revisions
-dailyReportsRouter.get('/:date/revisions', requirePermission(PERMISSIONS.DAILY_REPORT_READ_OWN), async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const date = req.params.date as string;
-    const user = req.user!;
-    const db = await getDb();
-
-    const revisions = await db
-      .collection('dailyReportRevisions')
-      .find({
-        orgId: user.orgId!,
-        studentId: user.userId,
-        dateKey: date,
-      })
-      .sort({ timestamp: -1 })
-      .toArray();
-
-    res.json({ revisions });
-  } catch (err: any) {
-    sendRouteError(res, err, 'FETCH_FAILED');
   }
 });
