@@ -57,36 +57,19 @@ app.use(
   })
 );
 
-// The phone app (apps/mobile) sends these origins, on iOS and Android
-const APP_ORIGINS = ['capacitor://localhost', 'https://localhost'];
+const LOCALHOST = /^(https?|capacitor):\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 
-// Strict CORS Policy
+/** The live API answers only the addresses in CORS_ORIGIN. During development any localhost address works too. */
+function isAllowedOrigin(origin: string): boolean {
+  if (config.cors.allowedOrigins.includes(origin)) return true;
+  return !config.isProduction && (config.cors.isWildcardAllowed || LOCALHOST.test(origin));
+}
+
 const corsOptions: cors.CorsOptions = {
-  origin: (requestOrigin, callback) => {
-    // Non-browser or server-to-server requests (no Origin header)
-    if (!requestOrigin) {
-      return callback(null, true);
-    }
-
-    if (config.isProduction) {
-      const isLocalhost = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(requestOrigin);
-      // In production, reject wildcards and match allowed origins (or localhost if explicitly enabled)
-      if (
-        config.cors.allowedOrigins.includes(requestOrigin) ||
-        (isLocalhost && (process.env.ALLOW_LOCALHOST_CORS === 'true' || config.cors.allowedOrigins.some(o => !APP_ORIGINS.includes(o) && (o.includes('localhost') || o.includes('127.0.0.1')))))
-      ) {
-        return callback(null, true);
-      }
-      return callback(new Error(`Origin ${requestOrigin} not permitted by CORS policy.`));
-    }
-
-    // In local development, permit configured origins or localhost/127.0.0.1
-    const isLocalhost = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(requestOrigin);
-    if (config.cors.isWildcardAllowed || isLocalhost || APP_ORIGINS.includes(requestOrigin) || config.cors.allowedOrigins.includes(requestOrigin)) {
-      return callback(null, true);
-    }
-
-    return callback(new Error(`Origin ${requestOrigin} not permitted by CORS policy.`));
+  origin: (origin, callback) => {
+    // Requests from outside a browser carry no origin
+    if (!origin || isAllowedOrigin(origin)) return callback(null, true);
+    callback(new Error(`Origin ${origin} not permitted by CORS policy.`));
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],

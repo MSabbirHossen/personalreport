@@ -401,6 +401,8 @@ describe('Authentication, Authorization & Security Quality Gates', () => {
       assert.equal(await statusFor('capacitor://localhost'), 200);
       assert.equal(await statusFor('https://localhost'), 200);
       assert.equal(await statusFor('http://localhost:5173'), 403);
+      config.cors.allowedOrigins = ['https://reportbd.org', 'http://localhost:3000'];
+      assert.equal(await statusFor('http://localhost:5173'), 403, 'listing one localhost port must not open the others');
     } finally {
       config.isProduction = false;
       config.cors.allowedOrigins = before;
