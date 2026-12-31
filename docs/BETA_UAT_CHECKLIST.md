@@ -23,6 +23,7 @@ Go through this on the live site, on a phone and on a computer. Use three accoun
 
 ## Supervisor
 
+- [ ] A notification arrives for the shared plan, and the plan is on the student's page
 - [ ] A notification arrives for the submitted report
 - [ ] Unsubmitted reports and other people's students are not visible
 - [ ] Return the report with a message. The student can edit and submit it again
