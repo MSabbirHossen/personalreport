@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bell, Check, FileText, LucideIcon, MessageSquare, Undo2 } from 'lucide-react';
+import { Bell, Check, FileText, LucideIcon, MessageSquare, Target, Undo2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { api } from '../services/api.js';
@@ -14,6 +14,7 @@ const TITLES: Record<string, string> = {
   report_acknowledged: 'notifications.reportAcknowledged',
   report_returned: 'notifications.reportReturned',
   advice_received: 'notifications.adviceReceived',
+  plan_shared: 'notifications.planShared',
 };
 
 const ICONS: Record<string, LucideIcon> = {
@@ -21,6 +22,7 @@ const ICONS: Record<string, LucideIcon> = {
   report_acknowledged: Check,
   report_returned: Undo2,
   advice_received: MessageSquare,
+  plan_shared: Target,
 };
 
 export const NotificationsPage: React.FC = () => {

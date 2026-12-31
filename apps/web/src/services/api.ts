@@ -164,7 +164,7 @@ export const api = {
   getSupervisorStudents: () =>
     fetchWithAuth<{ students: any[] }>('/supervisor/students'),
   getSupervisorStudentReports: (studentId: string) =>
-    fetchWithAuth<{ studentId: string; studentName: string; reports: any[] }>(`/supervisor/students/${studentId}/reports`),
+    fetchWithAuth<{ studentId: string; studentName: string; reports: any[]; plans: any[] }>(`/supervisor/students/${studentId}/reports`),
   getSupervisorReportDetail: (outcomeId: string) =>
     fetchWithAuth<{ outcome: any; student: any; plan: any; adviceHistory: any[] }>(
       `/supervisor/reports/${outcomeId}`
