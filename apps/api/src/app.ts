@@ -22,7 +22,7 @@ import { generalApiLimiter } from './middleware/rateLimiter.js';
 
 export const app = express();
 
-// Configure trust proxy setting for reverse proxies (Nginx, AWS ALB, Cloudflare)
+// Behind a proxy, the visitor's address is in a header
 if (config.trustProxy) {
   app.set('trust proxy', 1);
 }
@@ -31,7 +31,6 @@ if (config.trustProxy) {
 // into an object, which MongoDB would execute as an operator.
 app.set('query parser', 'simple');
 
-// Validate critical security configuration at startup
 const configValidation = validateStartupConfig();
 if (!configValidation.valid) {
   logger.error('config_invalid', { errors: configValidation.errors });
@@ -48,7 +47,6 @@ if (config.isProduction && !config.trustProxy) {
 
 app.use(requestLogger);
 
-// Global Security Middlewares
 const helmetMiddleware: any = (helmet as any).default || helmet;
 app.use(
   helmetMiddleware({
@@ -78,7 +76,7 @@ const corsOptions: cors.CorsOptions = {
 app.use(cors(corsOptions));
 app.use(express.json({ limit: '200kb' }));
 
-// Root & Liveness check (API process up) - supports '/', '/health', and '/api/health'
+// The process is running
 app.get(['/', '/health', '/api/health'], (_req, res) => {
   res.json({
     status: 'ok',
@@ -88,7 +86,7 @@ app.get(['/', '/health', '/api/health'], (_req, res) => {
   });
 });
 
-// Readiness check (Distinguishes process availability from database connectivity)
+// The database can be reached too
 app.get(['/health/ready', '/api/health/ready'], async (_req, res) => {
   const dbHealthy = await isDatabaseHealthy();
   if (dbHealthy) {
@@ -106,7 +104,6 @@ app.get(['/health/ready', '/api/health/ready'], async (_req, res) => {
   }
 });
 
-// API v1 Routes
 const v1 = express.Router();
 
 // Responses hold personal reports: keep them out of browser and proxy caches
@@ -115,16 +112,12 @@ v1.use((_req, res, next) => {
   next();
 });
 
-// General API Rate Limiting across all v1 routes
 v1.use(generalApiLimiter);
 
-// Self / Profile routes: authenticated users without membership can still access their own profile
+// These two also work without a role: for newcomers and suspended members
 v1.use('/me', requireAuth, meRouter);
-
-// Invitations (preview & accept)
 v1.use('/invitations', invitationsRouter);
 
-// Organization-scoped routes: strictly require BOTH identity and active membership
 v1.use('/daily-reports', requireAuth, requireActiveMembership, dailyReportsRouter);
 v1.use('/monthly-plans', requireAuth, requireActiveMembership, monthlyPlansRouter);
 v1.use('/monthly-outcomes', requireAuth, requireActiveMembership, monthlyOutcomesRouter);
@@ -139,7 +132,6 @@ app.use((_req, res) => {
   res.status(404).json({ code: 'NOT_FOUND', message: 'No such API endpoint.' });
 });
 
-// Error handling middleware
 app.use(errorHandler);
 
 export default app;
