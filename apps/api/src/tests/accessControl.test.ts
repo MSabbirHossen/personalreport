@@ -121,6 +121,32 @@ describe('Access control regressions', () => {
     assert.equal((await call(`/supervisor/reports/${submitted}`, 'sup@x.example')).status, 200);
   });
 
+  test('reviewers get the monthly totals but never the daily entries behind them', async () => {
+    const studentId = await addMember('s1@x.example', ['student']);
+    const supervisorId = await addMember('sup@x.example', ['supervisor']);
+    await addMember('boss@x.example', ['org_admin']);
+    await db.collection('supervisorAssignments').insertOne({ orgId: ORG, studentId, supervisorId, status: 'active' });
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
+    const month = today.slice(0, 7);
+    assert.equal((await call(`/daily-reports/${today}`, 's1@x.example', send('PUT', { values: { quran_study_ayat: 7 } }))).status, 200);
+    assert.equal((await call(`/monthly-outcomes/${month}/submit`, 's1@x.example', send('POST'))).status, 200);
+    const { _id } = await db.collection('monthlyOutcomes').findOne({ studentId });
+
+    for (const reviewer of ['sup@x.example', 'boss@x.example']) {
+      for (const path of [`/supervisor/reports/${_id}`, `/supervisor/students/${studentId}/reports`]) {
+        const res = await call(path, reviewer);
+        assert.equal(res.status, 200);
+        const report = res.body.outcome ?? res.body.reports[0];
+        assert.equal(report.derivedValues.quran_study_ayat, 7);
+        assert.equal(report.snapshot.dailyReportsCount, 1);
+        assert.ok(!JSON.stringify(res.body).includes('dailyValuesSummary'), `${path} sent daily entries to ${reviewer}`);
+        assert.ok(!JSON.stringify(res.body).includes(today + '":'), `${path} sent a day's values to ${reviewer}`);
+      }
+    }
+    const own = await call(`/monthly-outcomes/${month}`, 's1@x.example');
+    assert.equal(own.body.snapshot.dailyValuesSummary[today].quran_study_ayat, 7);
+  });
+
   test('each rate limiter keeps its own count', async () => {
     clearRateLimits();
     const run = async (limiter: any) => {
@@ -198,6 +224,37 @@ describe('Access control regressions', () => {
     assert.equal(await db.collection('dailyReports').countDocuments({ studentId: mine }), 0);
     assert.equal(await db.collection('dailyReports').countDocuments({ studentId: other }), 1);
     assert.equal(await db.collection('users').countDocuments({ firebaseUid: 's@x.example' }), 0);
+  });
+
+  test('a deleted person\'s name and email leave the records that remain', async () => {
+    const studentId = await addMember('s@x.example', ['student']);
+    const supervisorId = await addMember('sup@x.example', ['supervisor']);
+    await addMember('boss@x.example', ['org_admin']);
+    await db.collection('supervisorAssignments').insertOne({ orgId: ORG, studentId, supervisorId, status: 'active' });
+    for (const email of ['Leaving@x.example', 'staying@x.example']) {
+      const res = await call('/organization/invitations', 'boss@x.example', send('POST', { email, role: 'supervisor' }));
+      assert.equal(res.status, 200);
+    }
+    const leavingId = await addMember('leaving@x.example', ['supervisor']);
+    await db.collection('supervisorAssignments').insertOne({ orgId: ORG, studentId, supervisorId: leavingId, status: 'active' });
+
+    const advice = await call('/supervisor/advice', 'sup@x.example', send('POST', { studentId, targetType: 'general', body: 'Keep going' }));
+    for (const who of ['leaving@x.example', 'sup@x.example']) {
+      assert.equal((await call(`/advice/${advice.body.advice.id}/reply`, who, send('POST', { body: 'Well done' }))).status, 200);
+    }
+    const { insertedId } = await db.collection('monthlyOutcomes').insertOne({ orgId: ORG, studentId, monthKey: '2026-01', status: 'submitted', revision: 1 });
+    assert.equal((await call(`/supervisor/reviews/${insertedId}`, 'leaving@x.example', send('POST', { action: 'acknowledge' }))).status, 200);
+
+    assert.equal((await call('/me', 'leaving@x.example', send('DELETE', { confirm: 'DELETE' }))).status, 200);
+
+    const thread = (await call('/advice', 's@x.example')).body.advice[0];
+    assert.equal(thread.authorName, 'sup');
+    assert.deepEqual(thread.replies.map((r: any) => [r.authorName, r.body]), [['Deleted user', 'Well done'], ['sup', 'Well done']]);
+    for (const name of ['advice', 'monthlyOutcomes', 'notifications', 'auditEvents', 'invitations', 'users']) {
+      assert.ok(!/leaving/i.test(JSON.stringify(await db.collection(name).find().toArray())), `${name} still names the person`);
+    }
+    const log = await call('/organization/audit-events?action=invitation.created', 'boss@x.example');
+    assert.deepEqual(log.body.events.map((e: any) => e.metadata.email).sort(), ['[deleted]', 'staying@x.example']);
   });
 
   test('the only administrator cannot delete their account', async () => {

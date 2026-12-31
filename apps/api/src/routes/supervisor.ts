@@ -43,6 +43,13 @@ async function getAssignedStudentIds(db: any, orgId: string, supervisorId: strin
   return assignments.map((a: any) => a.studentId);
 }
 
+// The snapshot also holds every daily entry of the month. Those stay with the student.
+function withoutDailyEntries(snapshot: any) {
+  if (!snapshot) return null;
+  const { dailyValuesSummary: _private, ...shared } = snapshot;
+  return shared;
+}
+
 // GET /api/v1/supervisor/dashboard
 supervisorRouter.get('/dashboard', requirePermission(PERMISSIONS.SUPERVISOR_DASHBOARD_READ), async (req: AuthenticatedRequest, res: Response) => {
   try {
@@ -342,7 +349,7 @@ supervisorRouter.get('/students/:studentId/reports', requirePermission(PERMISSIO
         reviewedAt: r.reviewedAt,
         isStale: Boolean(r.isStale),
         staleReason: r.staleReason || null,
-        snapshot: r.snapshot,
+        snapshot: withoutDailyEntries(r.snapshot),
         revision: r.revision || 1,
       })),
     });
@@ -429,7 +436,7 @@ supervisorRouter.get('/reports/:outcomeId', requirePermission(PERMISSIONS.SUPERV
         isStale: Boolean(outcome.isStale),
         staleReason: outcome.staleReason || null,
         staleAt: outcome.staleAt || null,
-        snapshot: outcome.snapshot || null,
+        snapshot: withoutDailyEntries(outcome.snapshot),
         submittedAt: outcome.submittedAt || null,
         reviewedAt: outcome.reviewedAt || null,
         reviewedBy: outcome.reviewedBy || null,

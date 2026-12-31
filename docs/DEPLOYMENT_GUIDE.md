@@ -65,13 +65,14 @@ npm run admin:grant -w apps/api -- you@example.org
 
 ## 4. Check the release
 
-- `/api/health` answers `ok` and `/api/health/ready` answers `ready` (the database is reachable).
+- On the API's own address, `/health` answers `"status":"ok"` and `/health/ready` answers `"status":"ready"` (the database is reachable). The live one is https://personalreport-api.vercel.app/health/ready.
+- If the site and API share a domain, use `/api/health` and `/api/health/ready` there instead. Where they do not, as on the live site, those paths answer 404 on the site.
 - Sign in with Google and with email. The browser console shows no Content Security Policy errors.
 - Go through [the manual test list](BETA_UAT_CHECKLIST.md).
 
 ## 5. Keep it healthy
 
-- Watch `/api/health/ready` with an uptime monitor.
+- Watch https://personalreport-api.vercel.app/health/ready with an uptime monitor. Have it look for the text `"status":"ready"`, not only for a 200 answer.
 - Logs are one JSON object per line. Alert on `"level":"error"`. Every error answer carries a `requestId` that matches a log line.
 - Rate limits are counted in MongoDB, so they hold across several API instances.
 

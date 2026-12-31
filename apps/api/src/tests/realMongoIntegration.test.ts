@@ -2,6 +2,7 @@ import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { MongoClient, Db, ObjectId } from 'mongodb';
 import { logAuditEvent } from '../services/audit.js';
+import { anonymizeSharedRecords } from '../services/accountDeletion.js';
 
 // Strict allowlist of approved test database names: prevents accidental target of dev or prod DBs
 export const ALLOWED_TEST_DB_NAMES = new Set([
@@ -466,6 +467,33 @@ describe('Real MongoDB Integration Verification (Stage 3)', () => {
     assert.ok(invAEvent);
     assert.equal(invAEvent.metadata?.token, '[REDACTED]', 'Sensitive token must be redacted in audit metadata');
     assert.equal(invAEvent.metadata?.email, 'student_a@test.com');
+  });
+
+  test('Real MongoDB: deleting an account renames only that person\'s replies and invitation', async (t) => {
+    if (!ensureMongoAvailable(t)) return;
+    const orgId = 'org_deletion';
+    const { insertedId } = await db.collection('advice').insertOne({
+      orgId,
+      authorId: 'stays',
+      authorName: 'Stays',
+      replies: [
+        { authorId: 'leaves', authorName: 'Leaves', body: 'a' },
+        { authorId: 'stays', authorName: 'Stays', body: 'b' },
+      ],
+    });
+    await db.collection('auditEvents').insertMany([
+      { orgId, metadata: { email: 'leaves@x.example', role: 'student' } },
+      { orgId, metadata: { email: 'stays@x.example', role: 'student' } },
+    ]);
+
+    await anonymizeSharedRecords(db, { userId: 'leaves', email: 'Leaves@x.example' });
+
+    const advice = await db.collection('advice').findOne({ _id: insertedId });
+    assert.equal(advice!.authorName, 'Stays');
+    assert.deepEqual(advice!.replies.map((r: any) => r.authorName), ['Deleted user', 'Stays']);
+    const events = await db.collection('auditEvents').find({ orgId }).toArray();
+    assert.deepEqual(events.map((e) => e.metadata.email).sort(), ['[deleted]', 'stays@x.example']);
+    assert.ok(events.every((e) => e.metadata.role === 'student'));
   });
 
   test('Real MongoDB: shared rate-limit counter increments atomically and assignments stay unique', async (t) => {
