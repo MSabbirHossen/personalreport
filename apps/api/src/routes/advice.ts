@@ -6,7 +6,7 @@ import { parseObjectId, sendRouteError } from '../lib/http.js';
 import { logger } from '../lib/logger.js';
 import { AdviceQuerySchema, ReplyAdviceInputSchema, PERMISSIONS, hasPermission } from '@reportbd/shared';
 import { createInAppNotification } from '../services/notifications.js';
-import { logAuditEvent } from '../services/audit.js';
+import { auditActor, logAuditEvent } from '../services/audit.js';
 import { canSuperviseStudent, isOrgAdmin, stillSupervises } from '../services/studentAccess.js';
 
 export const adviceRouter = Router();
@@ -178,11 +178,8 @@ adviceRouter.post('/:id/reply', requirePermission(PERMISSIONS.ADVICE_REPLY), asy
       }
     }
 
-    // Record audit event
     await logAuditEvent(db, {
-      orgId: user.orgId!,
-      actorId: user.userId,
-      actorRole: user.roles[0],
+      ...auditActor(req),
       action: 'advice.replied',
       entityType: 'advice',
       entityId: id,
@@ -190,8 +187,6 @@ adviceRouter.post('/:id/reply', requirePermission(PERMISSIONS.ADVICE_REPLY), asy
         studentId: advice.studentId,
         replyAuthorRole: replyItem.authorRole,
       },
-      ip: req.ip,
-      userAgent: req.get('user-agent'),
     });
 
     res.json({

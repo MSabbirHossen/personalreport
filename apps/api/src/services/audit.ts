@@ -1,6 +1,7 @@
 import { Db } from 'mongodb';
 import { AuditEvent } from '@reportbd/shared';
 import { logger } from '../lib/logger.js';
+import { AuthenticatedRequest } from '../middleware/auth.js';
 
 export interface LogAuditEventParams {
   orgId: string;
@@ -13,6 +14,15 @@ export interface LogAuditEventParams {
   ip?: string;
   userAgent?: string;
 }
+
+/** Who is acting, in which organization, and from where. */
+export const auditActor = (req: AuthenticatedRequest) => ({
+  orgId: req.user!.orgId!,
+  actorId: req.user!.userId,
+  actorRole: req.user!.roles[0],
+  ip: req.ip,
+  userAgent: req.get('user-agent'),
+});
 
 // Whole words only: monthKey and replyAuthorRole are safe to show
 const SENSITIVE_KEY_REGEX = /(password|token|secret|credential|api_?key|private_?key|authorization|cookie|hash)/i;
