@@ -5,110 +5,12 @@ import { app } from '../app.js';
 import { setCustomTokenVerifier } from '../middleware/auth.js';
 import { setTestDb } from '../db/mongo.js';
 import { ObjectId } from 'mongodb';
-
-// In-memory collection stub
-class MockCollection {
-  private docs: any[] = [];
-
-  constructor(initialDocs: any[] = []) {
-    this.docs = JSON.parse(JSON.stringify(initialDocs));
-  }
-
-  async findOne(query: any = {}): Promise<any | null> {
-    const found = this.docs.find((d) => this.matchQuery(d, query));
-    return found ? JSON.parse(JSON.stringify(found)) : null;
-  }
-
-  find(query: any = {}) {
-    const results = this.docs.filter((d) => this.matchQuery(d, query));
-    return {
-      toArray: async () => JSON.parse(JSON.stringify(results)),
-      sort: () => ({
-        toArray: async () => JSON.parse(JSON.stringify(results)),
-      }),
-    };
-  }
-
-  async insertOne(doc: any): Promise<{ insertedId: ObjectId }> {
-    const insertedId = doc._id || new ObjectId();
-    const newDoc = { ...doc, _id: insertedId };
-    this.docs.push(newDoc);
-    return { insertedId };
-  }
-
-  async updateOne(query: any, update: any, options: any = {}): Promise<any> {
-    const index = this.docs.findIndex((d) => this.matchQuery(d, query));
-    if (index >= 0) {
-      if (update.$set) {
-        this.docs[index] = { ...this.docs[index], ...update.$set };
-      }
-      return { matchedCount: 1, modifiedCount: 1 };
-    }
-    if (options.upsert) {
-      const newDoc = {
-        ...query,
-        ...(update.$set || {}),
-        ...(update.$setOnInsert || {}),
-        _id: new ObjectId(),
-      };
-      this.docs.push(newDoc);
-      return { matchedCount: 0, upsertedCount: 1 };
-    }
-    return { matchedCount: 0, modifiedCount: 0 };
-  }
-
-  async createIndex(): Promise<string> {
-    return 'mock_index';
-  }
-
-  private matchQuery(doc: any, query: any): boolean {
-    if (query.$or && Array.isArray(query.$or)) {
-      return query.$or.some((subQuery: any) => this.matchQuery(doc, subQuery));
-    }
-
-    for (const key of Object.keys(query)) {
-      if (key === '_id') {
-        const queryId = query._id?.toString();
-        const docId = doc._id?.toString();
-        if (queryId !== docId) return false;
-        continue;
-      }
-      if (typeof query[key] === 'object' && query[key] !== null) {
-        if (query[key].$in && Array.isArray(query[key].$in)) {
-          const docVal = doc[key]?.toString();
-          const inList = query[key].$in.map((v: any) => v?.toString());
-          if (!inList.includes(docVal)) return false;
-          continue;
-        }
-      }
-      if (doc[key] !== query[key]) {
-        return false;
-      }
-    }
-    return true;
-  }
-}
-
-class MockDb {
-  public collections: Record<string, MockCollection> = {};
-
-  collection(name: string): any {
-    if (!this.collections[name]) {
-      this.collections[name] = new MockCollection();
-    }
-    return this.collections[name];
-  }
-
-  async command(cmd: any): Promise<any> {
-    if (cmd.ping) return { ok: 1 };
-    return {};
-  }
-}
+import { FakeDb } from './helpers/fakeDb.js';
 
 describe('Organization Onboarding & Invitations Tests (Phase 2)', () => {
   let server: Server;
   let baseUrl: string;
-  let mockDb: MockDb;
+  let mockDb: FakeDb;
 
   const adminUserId = new ObjectId();
   const studentUserId = new ObjectId();
@@ -133,7 +35,7 @@ describe('Organization Onboarding & Invitations Tests (Phase 2)', () => {
   });
 
   beforeEach(async () => {
-    mockDb = new MockDb();
+    mockDb = new FakeDb();
     setTestDb(mockDb as any);
 
     // Seed default organization
