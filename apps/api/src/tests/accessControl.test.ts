@@ -318,4 +318,11 @@ describe('Access control regressions', () => {
       assert.equal((await call(path, 's@x.example', send('PUT', body))).body.code, 'CONFLICT', path);
     }
   });
+
+  test('a month that has not begun cannot be reported', async () => {
+    await addMember('s@x.example', ['student']);
+    const save = await call('/monthly-outcomes/2099-01', 's@x.example', send('PUT', { reflections: {} }));
+    assert.equal(save.body.code, 'FUTURE_DATE');
+    assert.equal((await call('/monthly-outcomes/2099-01/submit', 's@x.example', send('POST'))).body.code, 'FUTURE_DATE');
+  });
 });

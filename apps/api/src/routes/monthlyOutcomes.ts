@@ -3,6 +3,7 @@ import { AuthenticatedRequest, requirePermission } from '../middleware/auth.js';
 import { getDb } from '../db/mongo.js';
 import { sendRouteError } from '../lib/http.js';
 import { logger } from '../lib/logger.js';
+import { currentMonthKey } from '../lib/dates.js';
 import {
   DEFAULT_METRIC_GROUPS,
   calculateMonthlyAggregates,
@@ -21,6 +22,12 @@ function getDaysInMonth(yearMonth: string): number {
   const year = parseInt(yearStr, 10);
   const month = parseInt(monthStr, 10);
   return new Date(year, month, 0).getDate();
+}
+
+function refuseFutureMonth(month: string, res: Response): boolean {
+  if (month <= currentMonthKey()) return false;
+  res.status(400).json({ code: 'FUTURE_DATE', message: 'A month that has not begun cannot be reported.' });
+  return true;
 }
 
 // GET /api/v1/monthly-outcomes/:month
@@ -104,6 +111,7 @@ monthlyOutcomesRouter.put('/:month', requirePermission(PERMISSIONS.MONTHLY_OUTCO
   try {
     const month = req.params.month as string;
     const body = SaveMonthlyOutcomeInputSchema.parse({ ...req.body, monthKey: month });
+    if (refuseFutureMonth(month, res)) return;
     const user = req.user!;
     const db = await getDb();
     const now = new Date().toISOString();
@@ -206,6 +214,7 @@ monthlyOutcomesRouter.put('/:month', requirePermission(PERMISSIONS.MONTHLY_OUTCO
 monthlyOutcomesRouter.post('/:month/submit', requirePermission(PERMISSIONS.MONTHLY_OUTCOME_SUBMIT_OWN), async (req: AuthenticatedRequest, res: Response) => {
   try {
     const month = MonthKeySchema.parse(req.params.month);
+    if (refuseFutureMonth(month, res)) return;
     const user = req.user!;
     const db = await getDb();
     const now = new Date().toISOString();
