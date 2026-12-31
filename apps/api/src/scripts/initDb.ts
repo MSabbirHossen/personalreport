@@ -1,5 +1,4 @@
-import { getDb, connectToDatabase } from '../db/mongo.js';
-import { DEFAULT_METRIC_GROUPS } from '@reportbd/shared';
+import { connectToDatabase } from '../db/mongo.js';
 
 export async function initializeDatabase() {
   console.log('🔄 Initializing MongoDB Atlas Collections & Indexes...');
@@ -75,31 +74,6 @@ export async function initializeDatabase() {
     await db.collection('invitations').createIndex({ orgId: 1, email: 1, status: 1 });
     await db.collection('invitations').createIndex({ expiresAt: 1 });
 
-    // 8. Template versions indexes & seed default template
-    console.log('📌 Setting up default template...');
-    await db.collection('templateVersions').createIndex(
-      { orgId: 1, templateId: 1, version: 1 },
-      { unique: true }
-    );
-
-    await db.collection('templateVersions').updateOne(
-      { orgId: 'org_default', templateId: 'standard_v1', version: 1 },
-      {
-        $set: {
-          orgId: 'org_default',
-          templateId: 'standard_v1',
-          version: 1,
-          name: 'মানসম্মত রিপোর্ট ফরম্যাট',
-          groups: DEFAULT_METRIC_GROUPS,
-          isDefault: true,
-          publishedAt: new Date().toISOString(),
-        },
-      },
-      { upsert: true }
-    );
-
-    // 9. Notifications indexes
-    console.log('📌 Creating notifications indexes...');
     await db.collection('notifications').createIndex({ orgId: 1, recipientId: 1, isRead: 1, createdAt: -1 });
     await db.collection('notifications').createIndex(
       { orgId: 1, recipientId: 1, idempotencyKey: 1 },
