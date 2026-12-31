@@ -19,7 +19,7 @@ async function currentToken(forceRefresh = false): Promise<string | null> {
   return auth?.currentUser ? auth.currentUser.getIdToken(forceRefresh) : getDevToken();
 }
 
-export async function fetchWithAuth<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+async function fetchWithAuth<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const send = async (token: string | null) => {
     const headers = new Headers(options.headers);
     if (token) headers.set('Authorization', `Bearer ${token}`);
@@ -43,6 +43,12 @@ export async function fetchWithAuth<T>(endpoint: string, options: RequestInit = 
   if (!response.ok) throw new ApiError(data.code || 'UNKNOWN', response.status);
   return data;
 }
+
+/** "?a=1&b=2", leaving out what is not set. */
+const query = (params: Record<string, string | number | undefined> = {}): string => {
+  const set = Object.entries(params).filter(([, value]) => value !== undefined && value !== '');
+  return set.length > 0 ? `?${new URLSearchParams(set.map(([key, value]) => [key, String(value)]))}` : '';
+};
 
 export interface Member {
   id: string;
@@ -110,13 +116,7 @@ export const api = {
     }),
 
   // Advice & Mentorship
-  getAdvice: (params?: { studentId?: string; monthKey?: string }) => {
-    const search = new URLSearchParams();
-    if (params?.studentId) search.set('studentId', params.studentId);
-    if (params?.monthKey) search.set('monthKey', params.monthKey);
-    const qs = search.toString();
-    return fetchWithAuth<{ advice: any[] }>(`/advice${qs ? `?${qs}` : ''}`);
-  },
+  getAdvice: (params?: { studentId: string }) => fetchWithAuth<{ advice: any[] }>(`/advice${query(params)}`),
   acknowledgeAdvice: (id: string) =>
     fetchWithAuth<{ success: boolean; message: string }>(`/advice/${id}/acknowledge`, {
       method: 'POST',
@@ -143,28 +143,12 @@ export const api = {
   // Supervisor Dashboard & Review
   getSupervisorDashboard: () =>
     fetchWithAuth<{ summary: any }>('/supervisor/dashboard'),
-  getSupervisorQueue: (params?: {
-    monthKey?: string;
-    status?: string;
-    studentId?: string;
-    page?: number;
-    limit?: number;
-  }) => {
-    const search = new URLSearchParams();
-    if (params?.monthKey) search.set('monthKey', params.monthKey);
-    if (params?.status) search.set('status', params.status);
-    if (params?.studentId) search.set('studentId', params.studentId);
-    if (params?.page) search.set('page', params.page.toString());
-    if (params?.limit) search.set('limit', params.limit.toString());
-    const qs = search.toString();
-    return fetchWithAuth<{ queue: any[]; total: number; page: number; limit: number }>(
-      `/supervisor/queue${qs ? `?${qs}` : ''}`
-    );
-  },
+  getSupervisorQueue: (params: { monthKey?: string; status: string; page: number; limit: number }) =>
+    fetchWithAuth<{ queue: any[]; total: number }>(`/supervisor/queue${query(params)}`),
   getSupervisorStudents: () =>
     fetchWithAuth<{ students: any[] }>('/supervisor/students'),
   getSupervisorStudentReports: (studentId: string) =>
-    fetchWithAuth<{ studentId: string; studentName: string; reports: any[] }>(`/supervisor/students/${studentId}/reports`),
+    fetchWithAuth<{ studentId: string; studentName: string; reports: any[]; plans: any[] }>(`/supervisor/students/${studentId}/reports`),
   getSupervisorReportDetail: (outcomeId: string) =>
     fetchWithAuth<{ outcome: any; student: any; plan: any; adviceHistory: any[] }>(
       `/supervisor/reports/${outcomeId}`
@@ -230,26 +214,6 @@ export const api = {
     fetchWithAuth<{ success: boolean }>(`/organization/assignments/${id}`, { method: 'DELETE' }),
 
   // Activity log
-  getAuditEvents: (params?: {
-    from?: string;
-    to?: string;
-    actorId?: string;
-    action?: string;
-    entityType?: string;
-    limit?: number;
-    offset?: number;
-  }) => {
-    const search = new URLSearchParams();
-    if (params?.from) search.set('from', params.from);
-    if (params?.to) search.set('to', params.to);
-    if (params?.actorId) search.set('actorId', params.actorId);
-    if (params?.action) search.set('action', params.action);
-    if (params?.entityType) search.set('entityType', params.entityType);
-    if (params?.limit) search.set('limit', params.limit.toString());
-    if (params?.offset !== undefined) search.set('offset', params.offset.toString());
-    const qs = search.toString();
-    return fetchWithAuth<{ events: any[]; total: number; limit: number; offset: number }>(
-      `/organization/audit-events${qs ? `?${qs}` : ''}`
-    );
-  },
+  getAuditEvents: (params: { from?: string; to?: string; actorId?: string; action?: string; limit: number; offset: number }) =>
+    fetchWithAuth<{ events: any[]; total: number }>(`/organization/audit-events${query(params)}`),
 };

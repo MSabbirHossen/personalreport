@@ -2,11 +2,11 @@ import { Router, Response } from 'express';
 import { ObjectId } from 'mongodb';
 import { AuthenticatedRequest, requirePermission, requireAnyPermission } from '../middleware/auth.js';
 import { getDb } from '../db/mongo.js';
-import { sendRouteError } from '../lib/http.js';
-import { logger } from '../lib/logger.js';
+import { parseObjectId, sendRouteError } from '../lib/http.js';
 import { AdviceQuerySchema, ReplyAdviceInputSchema, PERMISSIONS, hasPermission } from '@reportbd/shared';
-import { createInAppNotification } from '../services/notifications.js';
-import { logAuditEvent } from '../services/audit.js';
+import { notify } from '../services/notifications.js';
+import { auditActor, logAuditEvent } from '../services/audit.js';
+import { canSuperviseStudent, isOrgAdmin, stillSupervises } from '../services/studentAccess.js';
 
 export const adviceRouter = Router();
 
@@ -26,19 +26,9 @@ adviceRouter.get('/', requireAnyPermission([PERMISSIONS.ADVICE_READ_OWN, PERMISS
         return;
       }
 
-      // If supervisor, verify assignment
-      if (!user.roles.includes('org_admin') && !user.roles.includes('platform_admin')) {
-        const assignment = await db.collection('supervisorAssignments').findOne({
-          orgId: user.orgId!,
-          supervisorId: user.userId,
-          studentId: queryStudentId,
-          status: 'active',
-        });
-
-        if (!assignment) {
-          res.status(403).json({ code: 'FORBIDDEN', message: 'You are not assigned to this student.' });
-          return;
-        }
+      if (!(await canSuperviseStudent(db, user, queryStudentId))) {
+        res.status(403).json({ code: 'FORBIDDEN', message: 'You are not assigned to this student.' });
+        return;
       }
 
       targetStudentId = queryStudentId;
@@ -89,13 +79,8 @@ adviceRouter.post('/:id/acknowledge', requirePermission(PERMISSIONS.ADVICE_ACKNO
     const db = await getDb();
     const now = new Date().toISOString();
 
-    let objectId: ObjectId;
-    try {
-      objectId = new ObjectId(id);
-    } catch {
-      res.status(400).json({ code: 'INVALID_ID', message: 'Malformed advice identifier.' });
-      return;
-    }
+    const objectId = parseObjectId(id, res);
+    if (!objectId) return;
 
     const result = await db.collection('advice').updateOne(
       { _id: objectId, studentId: user.userId, orgId: user.orgId! },
@@ -128,13 +113,8 @@ adviceRouter.post('/:id/reply', requirePermission(PERMISSIONS.ADVICE_REPLY), asy
     const db = await getDb();
     const now = new Date().toISOString();
 
-    let objectId: ObjectId;
-    try {
-      objectId = new ObjectId(id);
-    } catch {
-      res.status(400).json({ code: 'INVALID_ID', message: 'Malformed advice identifier.' });
-      return;
-    }
+    const objectId = parseObjectId(id, res);
+    if (!objectId) return;
 
     const advice = await db.collection('advice').findOne({
       _id: objectId,
@@ -146,23 +126,9 @@ adviceRouter.post('/:id/reply', requirePermission(PERMISSIONS.ADVICE_REPLY), asy
       return;
     }
 
-    // Verify user is an authorized participant (either the student or the assigned supervisor)
+    // Having written the advice is not enough: the supervisor must still be assigned
     const isStudent = advice.studentId === user.userId;
-    let isAuthorizedSupervisor = advice.authorId === user.userId || user.roles.includes('org_admin') || user.roles.includes('platform_admin');
-
-    if (!isStudent && !isAuthorizedSupervisor) {
-      const assignment = await db.collection('supervisorAssignments').findOne({
-        orgId: user.orgId!,
-        supervisorId: user.userId,
-        studentId: advice.studentId,
-        status: 'active',
-      });
-      if (assignment) {
-        isAuthorizedSupervisor = true;
-      }
-    }
-
-    if (!isStudent && !isAuthorizedSupervisor) {
+    if (!isStudent && !(await canSuperviseStudent(db, user, advice.studentId))) {
       res.status(403).json({ code: 'FORBIDDEN', message: 'You are not authorized to reply to this advice.' });
       return;
     }
@@ -171,7 +137,7 @@ adviceRouter.post('/:id/reply', requirePermission(PERMISSIONS.ADVICE_REPLY), asy
       id: new ObjectId().toString(),
       authorId: user.userId,
       authorName: user.name,
-      authorRole: isStudent ? 'Student' : (user.roles.includes('org_admin') ? 'Admin' : 'Supervisor'),
+      authorRole: isStudent ? 'Student' : isOrgAdmin(user) ? 'Admin' : 'Supervisor',
       body: body.body,
       createdAt: now,
     };
@@ -190,12 +156,10 @@ adviceRouter.post('/:id/reply', requirePermission(PERMISSIONS.ADVICE_REPLY), asy
     const notifTitle = isStudent ? 'পরামর্শে শিক্ষার্থীর উত্তর' : 'পরামর্শে পর্যবেক্ষকের মন্তব্য';
     const notifMsg = `${user.name}: "${body.body.substring(0, 80)}${body.body.length > 80 ? '...' : ''}"`;
 
-    try {
-      await createInAppNotification(db, {
-        orgId: user.orgId!,
+    // The message quotes the reply, so a former supervisor must not get it
+    if (!isStudent || (await stillSupervises(db, user.orgId!, advice.authorId, advice.studentId))) {
+      await notify(db, user, {
         recipientId,
-        actorId: user.userId,
-        actorName: user.name,
         type: 'advice_received',
         title: notifTitle,
         message: notifMsg,
@@ -204,15 +168,10 @@ adviceRouter.post('/:id/reply', requirePermission(PERMISSIONS.ADVICE_REPLY), asy
         targetId: id,
         idempotencyKey: `advice_reply_${id}_${replyItem.id}`,
       });
-    } catch (notifErr) {
-      logger.error('notification_failed', { reason: String(notifErr) });
     }
 
-    // Record audit event
     await logAuditEvent(db, {
-      orgId: user.orgId!,
-      actorId: user.userId,
-      actorRole: user.roles[0],
+      ...auditActor(req),
       action: 'advice.replied',
       entityType: 'advice',
       entityId: id,
@@ -220,8 +179,6 @@ adviceRouter.post('/:id/reply', requirePermission(PERMISSIONS.ADVICE_REPLY), asy
         studentId: advice.studentId,
         replyAuthorRole: replyItem.authorRole,
       },
-      ip: req.ip,
-      userAgent: req.get('user-agent'),
     });
 
     res.json({

@@ -1,10 +1,10 @@
 # Project status
 
-Updated 2026-12-24.
+Updated 2026-12-31.
 
 ## Works
 
-Sign-in, invitations, daily reports, monthly plans, monthly reports, review, advice, notifications, member management, supervisor assignment, activity log, data download, account deletion, printing, three languages, light and dark themes.
+Sign-in, invitations, daily reports, monthly plans (shared with the supervisor), monthly reports, review, advice, notifications, member management, supervisor assignment, activity log, data download, account deletion, printing, three languages, light and dark themes.
 
 ## Checked how
 

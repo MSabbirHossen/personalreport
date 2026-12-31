@@ -1,8 +1,7 @@
 import { Router, Response } from 'express';
-import { ObjectId } from 'mongodb';
 import { AuthenticatedRequest, requirePermission } from '../middleware/auth.js';
 import { getDb } from '../db/mongo.js';
-import { sendRouteError } from '../lib/http.js';
+import { parseObjectId, sendRouteError } from '../lib/http.js';
 import { PERMISSIONS } from '@reportbd/shared';
 
 export const notificationsRouter = Router();
@@ -59,19 +58,14 @@ notificationsRouter.patch('/:id/read', requirePermission(PERMISSIONS.NOTIFICATIO
     const db = await getDb();
     const now = new Date().toISOString();
 
-    let objectId: ObjectId;
-    try {
-      objectId = new ObjectId(id);
-    } catch {
-      res.status(400).json({ code: 'INVALID_ID', message: 'Malformed notification identifier.' });
-      return;
-    }
+    const objectId = parseObjectId(id, res);
+    if (!objectId) return;
 
     const result = await db.collection('notifications').updateOne(
       {
         _id: objectId,
         orgId: user.orgId!,
-        recipientId: user.userId, // Strictly scoped to authorized recipient
+        recipientId: user.userId,
       },
       {
         $set: {

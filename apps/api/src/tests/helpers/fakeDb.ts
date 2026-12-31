@@ -14,6 +14,7 @@ function matchesValue(actual: any, expected: any): boolean {
       if (op === '$regex') return new RegExp(arg).test(String(actual));
       if (op === '$gte') return actual >= arg;
       if (op === '$lte') return actual <= arg;
+      if (op === '$lt') return actual < arg;
       throw new Error(`fakeDb: unsupported operator ${op}`);
     });
   }
@@ -46,12 +47,22 @@ function setAt(doc: any, [key, ...rest]: string[], value: any, arrayFilters: any
 function apply(doc: any, update: any, inserting = false, arrayFilters: any[] = []): void {
   for (const [path, value] of Object.entries(update.$set || {})) setAt(doc, path.split('.'), value, arrayFilters);
   if (inserting) Object.assign(doc, update.$setOnInsert);
+  for (const k of Object.keys(update.$unset || {})) delete doc[k];
   for (const [k, v] of Object.entries(update.$inc || {})) doc[k] = (doc[k] || 0) + (v as number);
   for (const [k, v] of Object.entries(update.$push || {})) doc[k] = [...(doc[k] || []), v];
 }
 
+/** The unique indexes that the API relies on. */
+const UNIQUE: Record<string, string[]> = {
+  dailyReports: ['orgId', 'studentId', 'dateKey'],
+  monthlyPlans: ['orgId', 'studentId', 'monthKey'],
+  monthlyOutcomes: ['orgId', 'studentId', 'monthKey'],
+  notifications: ['orgId', 'recipientId', 'idempotencyKey'],
+};
+
 class FakeCollection {
   docs: any[] = [];
+  constructor(private name: string) {}
 
   async findOne(query: any) {
     const found = this.docs.find((d) => matches(d, query));
@@ -78,6 +89,10 @@ class FakeCollection {
   }
   async insertOne(doc: any) {
     const _id = doc._id ?? new ObjectId();
+    const unique = UNIQUE[this.name];
+    if (unique?.every((key) => doc[key] !== undefined) && this.docs.some((d) => unique.every((key) => d[key] === doc[key]))) {
+      throw Object.assign(new Error('E11000 duplicate key error'), { code: 11000 });
+    }
     this.docs.push({ ...doc, _id });
     return { insertedId: _id };
   }
@@ -115,9 +130,9 @@ class FakeCollection {
 }
 
 export class FakeDb {
-  private collections: Record<string, FakeCollection> = {};
+  collections: Record<string, FakeCollection> = {};
   collection(name: string): any {
-    return (this.collections[name] ??= new FakeCollection());
+    return (this.collections[name] ??= new FakeCollection(name));
   }
   async command() {
     return { ok: 1 };

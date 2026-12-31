@@ -1,92 +1,25 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo } from 'react';
+import { useStoredChoice } from '../lib/useStoredChoice.js';
 
-export type TextSize = 'standard' | 'large' | 'extra-large';
+const TEXT_SIZES = ['standard', 'large', 'extra-large'] as const;
+export type TextSize = (typeof TEXT_SIZES)[number];
 
-interface TextSizeContextValue {
-  textSize: TextSize;
-  scalePercent: number;
-  setTextSize: (size: TextSize) => void;
-  cycleTextSize: () => void;
-}
+const TextSizeContext = createContext<{ textSize: TextSize; setTextSize: (size: TextSize) => void } | null>(null);
 
-const TextSizeContext = createContext<TextSizeContextValue | null>(null);
+export const TextSizeProvider: React.FC<React.PropsWithChildren> = ({ children }) => {
+  const [textSize, setTextSize] = useStoredChoice<TextSize>('bps-report-text-size', TEXT_SIZES, 'standard');
 
-const STORAGE_KEY = 'bps-report-text-size';
-
-function getStoredTextSize(defaultSize: TextSize): TextSize {
-  if (typeof window === 'undefined') return defaultSize;
-  try {
-    const stored = window.localStorage.getItem(STORAGE_KEY);
-    if (stored === 'standard' || stored === 'large' || stored === 'extra-large') {
-      return stored as TextSize;
-    }
-  } catch {
-    // LocalStorage might be disabled or restricted
-  }
-  return defaultSize;
-}
-
-export const TextSizeProvider: React.FC<React.PropsWithChildren<{ defaultSize?: TextSize }>> = ({
-  children,
-  defaultSize = 'standard',
-}) => {
-  const [textSize, setTextSizeState] = useState<TextSize>(() => getStoredTextSize(defaultSize));
-
-  const scalePercent = useMemo(() => {
-    switch (textSize) {
-      case 'large':
-        return 115;
-      case 'extra-large':
-        return 130;
-      case 'standard':
-      default:
-        return 100;
-    }
-  }, [textSize]);
-
-  // Synchronize document attributes and localStorage
+  // The sizes themselves are in styles/tokens.css
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const root = document.documentElement;
-    root.dataset.textSize = textSize;
-
-    try {
-      window.localStorage.setItem(STORAGE_KEY, textSize);
-    } catch {
-      // Storage might be blocked
-    }
+    document.documentElement.dataset.textSize = textSize;
   }, [textSize]);
 
-  const setTextSize = useCallback((size: TextSize) => {
-    setTextSizeState(size);
-  }, []);
-
-  const cycleTextSize = useCallback(() => {
-    setTextSizeState((current) => {
-      if (current === 'standard') return 'large';
-      if (current === 'large') return 'extra-large';
-      return 'standard';
-    });
-  }, []);
-
-  const value = useMemo(
-    () => ({
-      textSize,
-      scalePercent,
-      setTextSize,
-      cycleTextSize,
-    }),
-    [textSize, scalePercent, setTextSize, cycleTextSize]
-  );
-
+  const value = useMemo(() => ({ textSize, setTextSize }), [textSize, setTextSize]);
   return <TextSizeContext.Provider value={value}>{children}</TextSizeContext.Provider>;
 };
 
-export function useTextSize(): TextSizeContextValue {
+export function useTextSize() {
   const context = useContext(TextSizeContext);
-  if (!context) {
-    throw new Error('useTextSize must be used within a TextSizeProvider');
-  }
+  if (!context) throw new Error('useTextSize must be used within TextSizeProvider');
   return context;
 }
-

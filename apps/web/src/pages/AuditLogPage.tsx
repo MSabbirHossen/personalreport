@@ -37,7 +37,7 @@ export const AuditLogPage: React.FC = () => {
     queryKey: ['organization', 'audit', filters, page],
     queryFn: () =>
       api.getAuditEvents({
-        ...Object.fromEntries(Object.entries(filters).filter(([, value]) => value)),
+        ...filters,
         limit: PAGE_SIZE,
         offset: (page - 1) * PAGE_SIZE,
       }),

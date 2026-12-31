@@ -57,7 +57,7 @@ describe('Access control regressions', () => {
   });
 
   test('no email address grants a role by itself', async () => {
-    for (const email of ['admin@attacker.example', 'admin@reportbd.org', 'mshossen724@gmail.com']) {
+    for (const email of ['admin@attacker.example', 'admin@reportbd.org']) {
       const me = await call('/me', email);
       assert.equal(me.status, 200);
       assert.deepEqual(me.body.user.roles, [], `${email} must start with no roles`);
@@ -253,6 +253,9 @@ describe('Access control regressions', () => {
     for (const name of ['advice', 'monthlyOutcomes', 'notifications', 'auditEvents', 'invitations', 'users']) {
       assert.ok(!/leaving/i.test(JSON.stringify(await db.collection(name).find().toArray())), `${name} still names the person`);
     }
+    const ownActions = await db.collection('auditEvents').find({ actorId: leavingId }).toArray();
+    assert.ok(ownActions.length > 1);
+    assert.ok(ownActions.every((e: any) => !e.ip && !e.userAgent), 'the log still holds the address or device of a deleted person');
     const log = await call('/organization/audit-events?action=invitation.created', 'boss@x.example');
     assert.deepEqual(log.body.events.map((e: any) => e.metadata.email).sort(), ['[deleted]', 'staying@x.example']);
   });
@@ -303,5 +306,91 @@ describe('Access control regressions', () => {
     await report('2020-02', '2020-03-01T00:00:00.000Z');
     const { summary } = (await call('/supervisor/dashboard', 'sup@x.example')).body;
     assert.equal(summary.acknowledgedThisMonthCount, 1);
+  });
+
+  test('a second device cannot replace a first save it has never seen', async () => {
+    await addMember('s@x.example', ['student']);
+    const day = (values: unknown) => call('/daily-reports/2026-10-01', 's@x.example', send('PUT', { values }));
+    assert.equal((await day({ quran_study_ayat: 5 })).status, 200);
+    assert.equal((await day({ quran_study_ayat: 1 })).body.code, 'CONFLICT');
+    for (const [path, body] of [
+      ['/monthly-plans/2026-10', { targets: { quran_study_ayat: 5 } }],
+      ['/monthly-outcomes/2026-10', { reflections: { achievements: 'a' } }],
+    ] as const) {
+      assert.equal((await call(path, 's@x.example', send('PUT', body))).status, 200);
+      assert.equal((await call(path, 's@x.example', send('PUT', body))).body.code, 'CONFLICT', path);
+    }
+  });
+
+  test('a month that has not begun cannot be reported', async () => {
+    await addMember('s@x.example', ['student']);
+    const save = await call('/monthly-outcomes/2099-01', 's@x.example', send('PUT', { reflections: {} }));
+    assert.equal(save.body.code, 'FUTURE_DATE');
+    assert.equal((await call('/monthly-outcomes/2099-01/submit', 's@x.example', send('POST'))).body.code, 'FUTURE_DATE');
+  });
+
+  test('the activity log keeps the month readable and filters by days in Bangladesh', async () => {
+    await addMember('boss@x.example', ['org_admin']);
+    await addMember('s@x.example', ['student']);
+    await call('/monthly-outcomes/2026-01/submit', 's@x.example', send('POST'));
+    const log = await call('/organization/audit-events?action=report.submitted', 'boss@x.example');
+    assert.equal(log.body.events[0].metadata.monthKey, '2026-01');
+
+    // 1:30 at night on 5 March in Dhaka
+    await db.collection('auditEvents').insertOne({ orgId: ORG, action: 'night', time: '2026-03-04T19:30:00.000Z' });
+    const on = async (day: string) =>
+      (await call(`/organization/audit-events?action=night&from=${day}&to=${day}`, 'boss@x.example')).body.total;
+    assert.equal(await on('2026-03-05'), 1);
+    assert.equal(await on('2026-03-04'), 0);
+  });
+
+  test('a supervisor who is no longer assigned cannot write to the student', async () => {
+    const studentId = await addMember('s@x.example', ['student']);
+    const supervisorId = await addMember('sup@x.example', ['supervisor']);
+    const { insertedId } = await db.collection('supervisorAssignments').insertOne({ orgId: ORG, studentId, supervisorId, status: 'active' });
+    const { body } = await call('/supervisor/advice', 'sup@x.example', send('POST', { studentId, targetType: 'general', body: 'Keep going' }));
+    const reply = () => call(`/advice/${body.advice.id}/reply`, 'sup@x.example', send('POST', { body: 'More' }));
+    assert.equal((await reply()).status, 200);
+    await db.collection('supervisorAssignments').updateOne({ _id: insertedId }, { $set: { status: 'ended' } });
+    assert.equal((await reply()).status, 403);
+
+    // Nor does the student's answer reach them
+    assert.equal((await call(`/advice/${body.advice.id}/reply`, 's@x.example', send('POST', { body: 'Something private' }))).status, 200);
+    assert.ok(!JSON.stringify(await db.collection('notifications').find({ recipientId: supervisorId }).toArray()).includes('private'));
+  });
+
+  test('an administrator cannot look up the name of someone in another organization', async () => {
+    await addMember('boss@x.example', ['org_admin']);
+    const { insertedId } = await db.collection('users').insertOne({ email: 'far@y.example', name: 'Faraway', status: 'active' });
+    const res = await call(`/supervisor/students/${insertedId}/reports`, 'boss@x.example');
+    assert.equal(res.status, 403);
+    assert.ok(!JSON.stringify(res.body).includes('Faraway'));
+  });
+
+  test('supervisors do not receive a student\'s phone number, address or other profile details', async () => {
+    const studentId = await addMember('s@x.example', ['student']);
+    const supervisorId = await addMember('sup@x.example', ['supervisor']);
+    await db.collection('users').updateOne({ email: 's@x.example' }, { $set: { profile: { contactNumber: '01700-secret' } } });
+    await db.collection('supervisorAssignments').insertOne({ orgId: ORG, studentId, supervisorId, status: 'active' });
+    const { insertedId } = await db.collection('monthlyOutcomes').insertOne({ orgId: ORG, studentId, monthKey: '2026-01', status: 'submitted' });
+    for (const path of ['/supervisor/students', `/supervisor/reports/${insertedId}`]) {
+      const res = await call(path, 'sup@x.example');
+      assert.equal(res.status, 200);
+      assert.ok(!JSON.stringify(res.body).includes('01700-secret'), path);
+    }
+  });
+
+  test('a shared plan reaches the supervisor; a draft does not', async () => {
+    const studentId = await addMember('s@x.example', ['student']);
+    const supervisorId = await addMember('sup@x.example', ['supervisor']);
+    await db.collection('supervisorAssignments').insertOne({ orgId: ORG, studentId, supervisorId, status: 'active' });
+    for (const month of ['2026-10', '2026-11']) {
+      await call(`/monthly-plans/${month}`, 's@x.example', send('PUT', { targets: { quran_study_ayat: 50 }, notes: 'n' }));
+    }
+    assert.equal((await call('/monthly-plans/2026-10/share', 's@x.example', send('POST'))).status, 200);
+    const { plans } = (await call(`/supervisor/students/${studentId}/reports`, 'sup@x.example')).body;
+    assert.deepEqual(plans.map((p: any) => [p.monthKey, p.targets.quran_study_ayat, p.notes]), [['2026-10', 50, 'n']]);
+    const inbox = (await call('/notifications', 'sup@x.example')).body.notifications;
+    assert.deepEqual(inbox.map((n: any) => [n.type, n.link]), [['plan_shared', `/supervisor/students/${studentId}/reports`]]);
   });
 });

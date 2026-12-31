@@ -16,7 +16,6 @@ import {
   hasAllPermissions,
 } from '@reportbd/shared';
 
-// Initialize Firebase Admin SDK
 let firebaseAppInitialized = false;
 
 if (config.firebase.projectId) {
@@ -55,9 +54,6 @@ export interface AuthenticatedRequest extends Request {
   emailVerified?: boolean;
 }
 
-/**
- * Token verifier function type (allows injection in unit tests)
- */
 export type TokenVerifier = (token: string) => Promise<{
   uid: string;
   email?: string;
@@ -81,11 +77,7 @@ export async function deleteIdentity(firebaseUid: string): Promise<void> {
   }
 }
 
-/**
- * Primary Authentication Middleware
- * Validates identity and populates user context.
- * Does NOT silently grant roles or assign default organizations.
- */
+/** Works out who is calling and what they may do. A newcomer gets a user record, but no role. */
 export async function requireAuth(
   req: AuthenticatedRequest,
   res: Response,
@@ -114,17 +106,14 @@ export async function requireAuth(
   let name = '';
   let emailVerified = false;
 
-  // 1. Verify identity
   try {
     if (customTokenVerifier) {
-      // Test-injected verifier
       const verified = await customTokenVerifier(token);
       firebaseUid = verified.uid;
       email = verified.email || '';
       name = verified.name || 'User';
       emailVerified = verified.emailVerified === true;
     } else if (token === 'mock-token') {
-      // Strictly isolated dev-only mock token: never permitted in production
       if (!config.allowDevMockAuth) {
         res.status(401).json({
           code: 'MOCK_AUTH_DISABLED',
@@ -137,22 +126,19 @@ export async function requireAuth(
       name = 'Demo Student';
       emailVerified = true;
     } else if (isFirebaseInitialized()) {
-      // Standard cryptographic verification via Firebase Admin SDK
       const decodedToken = await getAuth().verifyIdToken(token);
       firebaseUid = decodedToken.uid;
       email = decodedToken.email || '';
       emailVerified = decodedToken.email_verified === true;
       name = (decodedToken as any).name || decodedToken.email?.split('@')[0] || 'User';
     } else {
-      // Firebase not configured
       res.status(500).json({
         code: 'AUTH_MISCONFIGURED',
         message: 'Authentication provider is not properly configured.',
       });
       return;
     }
-  } catch (tokenErr: any) {
-    // Sanitized token verification failure (do not leak internal stack traces)
+  } catch {
     res.status(401).json({
       code: 'INVALID_TOKEN',
       message: 'Invalid, malformed, or expired authentication token.',
@@ -160,11 +146,9 @@ export async function requireAuth(
     return;
   }
 
-  // 2. Resolve database user and membership (separated from token verification)
   try {
     const db = await getDb();
 
-    // Find or create user record by immutable firebaseUid
     let userRecord = await db.collection('users').findOne({ firebaseUid });
     const now = new Date().toISOString();
 
@@ -192,7 +176,6 @@ export async function requireAuth(
       }
     }
 
-    // Enforce account status: Reject suspended or disabled accounts
     if (userRecord.status !== 'active') {
       res.status(403).json({
         code: 'ACCOUNT_SUSPENDED',
@@ -201,7 +184,6 @@ export async function requireAuth(
       return;
     }
 
-    // Resolve active membership & roles (No silent grant of student or org_default)
     const userId = userRecord._id.toString();
     let membership = await db.collection('memberships').findOne({
       userId,
@@ -243,7 +225,7 @@ export async function requireAuth(
     next();
   } catch (dbError: any) {
     logger.error('auth_database_error', { error: dbError?.message });
-    // Explicitly report database failure as a 503 Service Unavailable, NEVER as an auth/token error
+    // Not a 401: the web app would sign the person out
     res.status(503).json({
       code: 'DATABASE_UNAVAILABLE',
       message: 'Database service is currently unavailable. Please retry shortly.',
@@ -251,10 +233,7 @@ export async function requireAuth(
   }
 }
 
-/**
- * Middleware: Requires the user to have an active organization membership.
- * Protects organization-scoped resources from unassigned or external identities.
- */
+/** Lets the request through when the person has a role in an organization. */
 export function requireActiveMembership(
   req: AuthenticatedRequest,
   res: Response,
@@ -276,33 +255,7 @@ export function requireActiveMembership(
   next();
 }
 
-/**
- * Middleware: Requires the user to hold at least one of the specified roles.
- */
-export function requireRole(allowedRoles: SystemRole[]) {
-  return (req: AuthenticatedRequest, res: Response, next: NextFunction): void => {
-    if (!req.user) {
-      res.status(401).json({ code: 'UNAUTHORIZED', message: 'Authentication required' });
-      return;
-    }
-
-    const hasRole = req.user.roles.some((r) => allowedRoles.includes(r));
-    if (!hasRole) {
-      res.status(403).json({
-        code: 'FORBIDDEN',
-        message: 'You do not have permission to perform this action.',
-      });
-      return;
-    }
-
-    next();
-  };
-}
-
-/**
- * Middleware: Requires the user to hold the specified permission(s).
- * If an array of permissions is supplied, the user must hold ALL of them.
- */
+/** Lets the request through when the person holds the permission, or all of them when given a list. */
 export function requirePermission(permission: Permission | Permission[]) {
   const requiredList = Array.isArray(permission) ? permission : [permission];
   return (req: AuthenticatedRequest, res: Response, next: NextFunction): void => {
@@ -324,9 +277,7 @@ export function requirePermission(permission: Permission | Permission[]) {
   };
 }
 
-/**
- * Middleware: Requires the user to hold AT LEAST ONE of the specified permissions.
- */
+/** Lets the request through when the person holds at least one of the permissions. */
 export function requireAnyPermission(permissions: Permission[]) {
   return (req: AuthenticatedRequest, res: Response, next: NextFunction): void => {
     if (!req.user) {

@@ -2,25 +2,26 @@ import { Router, Response } from 'express';
 import { AuthenticatedRequest, requirePermission } from '../middleware/auth.js';
 import { getDb } from '../db/mongo.js';
 import { sendRouteError } from '../lib/http.js';
-import { logger } from '../lib/logger.js';
+import { currentMonthKey } from '../lib/dates.js';
 import {
-  DEFAULT_METRIC_GROUPS,
-  calculateMonthlyAggregates,
   SaveMonthlyOutcomeInputSchema,
   MonthKeySchema,
   PERMISSIONS,
 } from '@reportbd/shared';
-import { createInAppNotification } from '../services/notifications.js';
-import { logAuditEvent } from '../services/audit.js';
+import { loadMonth } from '../services/monthTotals.js';
+import { nextRevision, refuseOutdated, saveRevision, sendConflict } from '../services/revisions.js';
+import { notifySupervisors } from '../services/notifications.js';
+import { auditActor, logAuditEvent } from '../services/audit.js';
 
 export const monthlyOutcomesRouter = Router();
 
-// Helper to get days in month
-function getDaysInMonth(yearMonth: string): number {
-  const [yearStr, monthStr] = yearMonth.split('-');
-  const year = parseInt(yearStr, 10);
-  const month = parseInt(monthStr, 10);
-  return new Date(year, month, 0).getDate();
+/** Out of the student's hands until the supervisor returns it. */
+const SUBMITTED = ['submitted', 'in_review', 'acknowledged'];
+
+function refuseFutureMonth(month: string, res: Response): boolean {
+  if (month <= currentMonthKey()) return false;
+  res.status(400).json({ code: 'FUTURE_DATE', message: 'A month that has not begun cannot be reported.' });
+  return true;
 }
 
 // GET /api/v1/monthly-outcomes/:month
@@ -35,56 +36,23 @@ monthlyOutcomesRouter.get('/:month', requirePermission(PERMISSIONS.MONTHLY_OUTCO
     const user = req.user!;
     const db = await getDb();
 
-    // 1. Fetch daily reports for this month
-    const regex = new RegExp(`^${month}-\\d{2}$`);
-    const dailyDocs = await db
-      .collection('dailyReports')
-      .find({
-        orgId: user.orgId!,
-        studentId: user.userId,
-        dateKey: { $regex: regex },
-      })
-      .toArray();
+    const key = { orgId: user.orgId!, studentId: user.userId, monthKey: month };
+    const [{ totals }, plan, outcome] = await Promise.all([
+      loadMonth(db, user.orgId!, user.userId, month),
+      db.collection('monthlyPlans').findOne(key),
+      db.collection('monthlyOutcomes').findOne(key),
+    ]);
 
-    const dailyValuesByDate: Record<string, any> = {};
-    for (const d of dailyDocs) {
-      dailyValuesByDate[d.dateKey] = d.values;
-    }
-
-    // 2. Calculate current derived aggregates using all default metrics
-    const allMetrics = DEFAULT_METRIC_GROUPS.flatMap((g) => g.metrics);
-    const calendarDays = getDaysInMonth(month);
-    const currentCalculatedValues = calculateMonthlyAggregates(allMetrics, dailyValuesByDate, calendarDays);
-
-    // 3. Fetch Monthly Plan for comparison
-    const plan = await db.collection('monthlyPlans').findOne({
-      orgId: user.orgId!,
-      studentId: user.userId,
-      monthKey: month,
-    });
-
-    // 4. Fetch Monthly Outcome record (manual values, reflections, status)
-    const outcome = await db.collection('monthlyOutcomes').findOne({
-      orgId: user.orgId!,
-      studentId: user.userId,
-      monthKey: month,
-    });
-
-    // If report is submitted/in_review/acknowledged, the authoritative derivedValues MUST come from the frozen snapshot
-    const isSubmittedOrReviewed = outcome && ['submitted', 'in_review', 'acknowledged'].includes(outcome.status);
-    const derivedValues = isSubmittedOrReviewed
-      ? (outcome.snapshot?.derivedValues || outcome.derivedValues || currentCalculatedValues)
-      : currentCalculatedValues;
+    // Once submitted, the totals are the ones the supervisor sees, not today's
+    const derivedValues = (SUBMITTED.includes(outcome?.status) && outcome?.snapshot?.derivedValues) || totals;
 
     res.json({
       monthKey: month,
       derivedValues,
-      liveDerivedValues: currentCalculatedValues,
       manualValues: outcome?.manualValues || {},
       reflections: outcome?.reflections || {},
       status: outcome?.status || 'draft',
       targets: plan?.targets || {},
-      isPlanShared: plan?.status === 'shared' || plan?.status === 'acknowledged',
       isStale: Boolean(outcome?.isStale),
       staleReason: outcome?.staleReason || null,
       staleAt: outcome?.staleAt || null,
@@ -104,96 +72,34 @@ monthlyOutcomesRouter.put('/:month', requirePermission(PERMISSIONS.MONTHLY_OUTCO
   try {
     const month = req.params.month as string;
     const body = SaveMonthlyOutcomeInputSchema.parse({ ...req.body, monthKey: month });
+    if (refuseFutureMonth(month, res)) return;
     const user = req.user!;
     const db = await getDb();
     const now = new Date().toISOString();
 
-    const existing = await db.collection('monthlyOutcomes').findOne({
-      orgId: user.orgId!,
-      studentId: user.userId,
-      monthKey: month,
-    });
+    const key = { orgId: user.orgId!, studentId: user.userId, monthKey: month };
+    const existing = await db.collection('monthlyOutcomes').findOne(key);
 
-    // Prevent direct edit if submitted or acknowledged (must be returned by supervisor)
-    if (existing && ['submitted', 'in_review', 'acknowledged'].includes(existing.status)) {
+    if (SUBMITTED.includes(existing?.status)) {
       res.status(400).json({
         code: 'IMMUTABLE_OUTCOME',
-        message: 'Cannot edit outcome in submitted or reviewed state. It must be returned by your supervisor to make changes.',
+        message: 'A submitted report can only be changed after your supervisor returns it.',
       });
       return;
     }
-
-    // Optimistic concurrency check
-    if (existing && body.revision !== undefined && body.revision !== existing.revision) {
-      res.status(409).json({
-        code: 'CONFLICT',
-        message: 'Monthly outcome was modified on another device. Please reload.',
-        serverRevision: existing.revision,
-      });
-      return;
-    }
-
-    const nextRevision = existing ? (existing.revision || 1) + 1 : 1;
+    if (refuseOutdated(existing, body.revision, res)) return;
 
     const outcomeDoc = {
-      orgId: user.orgId!,
-      studentId: user.userId,
-      monthKey: month,
-      manualValues: (body.manualValues && Object.keys(body.manualValues).length > 0) ? body.manualValues : (existing?.manualValues ?? {}),
+      ...key,
+      manualValues: Object.keys(body.manualValues ?? {}).length > 0 ? body.manualValues : (existing?.manualValues ?? {}),
       reflections: body.reflections ?? existing?.reflections ?? {},
       status: existing?.status || 'draft',
-      revision: nextRevision,
+      revision: nextRevision(existing),
       updatedAt: now,
     };
-
-    if (existing) {
-      const updateResult = await db.collection('monthlyOutcomes').updateOne(
-        {
-          orgId: user.orgId!,
-          studentId: user.userId,
-          monthKey: month,
-          revision: existing.revision,
-        },
-        {
-          $set: outcomeDoc,
-        }
-      );
-
-      if (updateResult.matchedCount === 0) {
-        const latest = await db.collection('monthlyOutcomes').findOne({
-          orgId: user.orgId!,
-          studentId: user.userId,
-          monthKey: month,
-        });
-        res.status(409).json({
-          code: 'CONFLICT',
-          message: 'Concurrent update conflict detected for monthly outcome.',
-          serverRevision: latest?.revision,
-        });
-        return;
-      }
-    } else {
-      try {
-        await db.collection('monthlyOutcomes').insertOne({
-          ...outcomeDoc,
-          createdAt: now,
-        });
-      } catch (insertErr: any) {
-        if (insertErr.code === 11000) {
-          const latest = await db.collection('monthlyOutcomes').findOne({
-            orgId: user.orgId!,
-            studentId: user.userId,
-            monthKey: month,
-          });
-          res.status(409).json({
-            code: 'CONFLICT',
-            message: 'Monthly outcome created concurrently.',
-            serverRevision: latest?.revision,
-          });
-          return;
-        }
-        throw insertErr;
-      }
+    if (!(await saveRevision(db.collection('monthlyOutcomes'), key, existing, outcomeDoc))) {
+      sendConflict(res);
+      return;
     }
 
     res.json({ success: true, outcome: outcomeDoc });
@@ -206,73 +112,42 @@ monthlyOutcomesRouter.put('/:month', requirePermission(PERMISSIONS.MONTHLY_OUTCO
 monthlyOutcomesRouter.post('/:month/submit', requirePermission(PERMISSIONS.MONTHLY_OUTCOME_SUBMIT_OWN), async (req: AuthenticatedRequest, res: Response) => {
   try {
     const month = MonthKeySchema.parse(req.params.month);
+    if (refuseFutureMonth(month, res)) return;
     const user = req.user!;
     const db = await getDb();
     const now = new Date().toISOString();
 
-    const existing = await db.collection('monthlyOutcomes').findOne({
-      orgId: user.orgId!,
-      studentId: user.userId,
-      monthKey: month,
-    });
+    const key = { orgId: user.orgId!, studentId: user.userId, monthKey: month };
+    const existing = await db.collection('monthlyOutcomes').findOne(key);
 
-    // Enforce lifecycle state transition: can only submit from draft or returned
-    if (existing && ['submitted', 'in_review', 'acknowledged'].includes(existing.status)) {
-      res.status(400).json({
-        code: 'INVALID_STATE_TRANSITION',
-        message: 'Report is already submitted or reviewed.',
-      });
+    if (SUBMITTED.includes(existing?.status)) {
+      res.status(400).json({ code: 'INVALID_STATE_TRANSITION', message: 'Report is already submitted or reviewed.' });
       return;
     }
 
-    // 1. Fetch daily values to freeze snapshot
-    const regex = new RegExp(`^${month}-\\d{2}$`);
-    const dailyDocs = await db
-      .collection('dailyReports')
-      .find({
-        orgId: user.orgId!,
-        studentId: user.userId,
-        dateKey: { $regex: regex },
-      })
-      .toArray();
-
-    const dailyValuesByDate: Record<string, any> = {};
-    for (const d of dailyDocs) {
-      dailyValuesByDate[d.dateKey] = d.values;
-    }
-
-    const allMetrics = DEFAULT_METRIC_GROUPS.flatMap((g) => g.metrics);
-    const calendarDays = getDaysInMonth(month);
-    const derivedValues = calculateMonthlyAggregates(allMetrics, dailyValuesByDate, calendarDays);
-
+    const { days, valuesByDate, totals } = await loadMonth(db, user.orgId!, user.userId, month);
     const snapshot = {
       calculatedAt: now,
       templateVersionId: 'default_v1',
-      derivedValues: { ...derivedValues },
-      dailyReportsCount: dailyDocs.length,
-      dailyValuesSummary: dailyValuesByDate,
+      derivedValues: totals,
+      dailyReportsCount: days.length,
+      dailyValuesSummary: valuesByDate,
     };
-
-    const nextRevision = existing ? (existing.revision || 1) + 1 : 1;
+    const revision = nextRevision(existing);
 
     // Matching the revision we read stops a double submit from overwriting a review
     const submitResult = await db.collection('monthlyOutcomes').updateOne(
-      {
-        orgId: user.orgId!,
-        studentId: user.userId,
-        monthKey: month,
-        ...(existing ? { revision: existing.revision } : {}),
-      },
+      { ...key, ...(existing ? { revision: existing.revision } : {}) },
       {
         $set: {
-          derivedValues,
+          derivedValues: totals,
           snapshot,
           status: 'submitted',
           isStale: false,
           staleReason: null,
           staleAt: null,
           submittedAt: now,
-          revision: nextRevision,
+          revision,
           updatedAt: now,
         },
         $setOnInsert: {
@@ -284,55 +159,29 @@ monthlyOutcomesRouter.post('/:month/submit', requirePermission(PERMISSIONS.MONTH
       { upsert: !existing }
     );
     if (existing && submitResult.matchedCount === 0) {
-      res.status(409).json({ code: 'CONFLICT', message: 'This report changed while it was being submitted. Please reload.' });
+      sendConflict(res);
       return;
     }
 
-    // Notify active assigned supervisors
-    try {
-      const assignments = await db
-        .collection('supervisorAssignments')
-        .find({
-          orgId: user.orgId!,
-          studentId: user.userId,
-          status: 'active',
-        })
-        .toArray();
+    await notifySupervisors(db, user, {
+      type: 'report_submitted',
+      title: 'নতুন রিপোর্ট জমা হয়েছে',
+      message: `${user.name} ${month} মাসের রিপোর্ট পর্যালোচনার জন্য জমা দিয়েছেন।`,
+      targetType: 'outcome',
+      targetId: month,
+      idempotencyKey: `outcome_${user.userId}_${month}_submitted_${revision}`,
+    });
 
-      for (const a of assignments) {
-        await createInAppNotification(db, {
-          orgId: user.orgId!,
-          recipientId: a.supervisorId,
-          actorId: user.userId,
-          actorName: user.name,
-          type: 'report_submitted',
-          title: 'নতুন রিপোর্ট জমা হয়েছে',
-          message: `${user.name} ${month} মাসের রিপোর্ট পর্যালোচনার জন্য জমা দিয়েছেন।`,
-          link: `/supervisor/students/${user.userId}/reports`,
-          targetType: 'outcome',
-          targetId: month,
-          idempotencyKey: `outcome_${user.userId}_${month}_submitted_${nextRevision}`,
-        });
-      }
-    } catch (notifErr) {
-      logger.error('notification_failed', { reason: String(notifErr) });
-    }
-
-    // Record audit event
     await logAuditEvent(db, {
-      orgId: user.orgId!,
-      actorId: user.userId,
-      actorRole: user.roles[0],
+      ...auditActor(req),
       action: 'report.submitted',
       entityType: 'monthlyOutcome',
       entityId: `${user.userId}_${month}`,
       metadata: {
         monthKey: month,
-        dailyReportsCount: dailyDocs.length,
-        revision: nextRevision,
+        dailyReportsCount: days.length,
+        revision,
       },
-      ip: req.ip,
-      userAgent: req.get('user-agent'),
     });
 
     res.json({

@@ -9,7 +9,6 @@ export function errorHandler(
   res: Response,
   next: NextFunction
 ): void {
-  // 1. Zod schema validation errors
   if (err instanceof ZodError) {
     res.status(400).json({
       code: 'VALIDATION_ERROR',
@@ -22,7 +21,6 @@ export function errorHandler(
     return;
   }
 
-  // 2. Malformed JSON payload from express.json()
   if (err instanceof SyntaxError && 'status' in err && (err as any).status === 400 && 'body' in err) {
     res.status(400).json({
       code: 'BAD_REQUEST',
@@ -31,7 +29,6 @@ export function errorHandler(
     return;
   }
 
-  // 3. CORS origin policy rejection
   if (err.message?.includes('not permitted by CORS policy')) {
     res.status(403).json({
       code: 'CORS_FORBIDDEN',
@@ -40,7 +37,6 @@ export function errorHandler(
     return;
   }
 
-  // 4. General application & internal server errors
   const statusCode = err.status || err.statusCode || 500;
   const is5xx = statusCode >= 500;
 

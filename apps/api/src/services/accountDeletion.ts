@@ -20,6 +20,8 @@ export async function anonymizeSharedRecords(db: Db, person: { userId: string; e
   await db.collection('monthlyOutcomes').updateMany({ reviewedBy: userId }, { $set: { reviewedByName: DELETED_NAME } });
   // The message text contains the name as well
   await db.collection('notifications').updateMany({ actorId: userId }, { $set: { actorName: DELETED_NAME, message: '' } });
+  // The log keeps what was done, but not from which address or device
+  await db.collection('auditEvents').updateMany({ actorId: userId }, { $unset: { ip: '', userAgent: '' } });
   // The log still shows that someone was invited, but not who
   if (email) {
     await db.collection('auditEvents').updateMany({ 'metadata.email': email }, { $set: { 'metadata.email': DELETED_EMAIL } });

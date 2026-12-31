@@ -7,7 +7,6 @@ import { getNestedTranslation, interpolate } from '../i18n/index.js';
 import {
   formatNumber,
   formatDate,
-  formatTime,
   formatDuration,
   formatMonthKey,
 } from '../i18n/utils/formatters.js';

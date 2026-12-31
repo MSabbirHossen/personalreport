@@ -10,10 +10,16 @@ export function todayKey(timeZone: string = DEFAULT_TIMEZONE): string {
   }).format(new Date());
 }
 
-/** When the current month began, as a UTC timestamp. Bangladesh is UTC+6 all year. */
-export function currentMonthStart(): string {
-  return new Date(`${currentMonthKey()}-01T00:00:00+06:00`).toISOString();
+/** When a day begins in Bangladesh, as a UTC timestamp. It is UTC+6 all year. */
+export function dayStart(dateKey: string): string {
+  return new Date(`${dateKey}T00:00:00+06:00`).toISOString();
 }
+
+export function dayEnd(dateKey: string): string {
+  return new Date(`${dateKey}T23:59:59.999+06:00`).toISOString();
+}
+
+export const currentMonthStart = (): string => dayStart(`${currentMonthKey()}-01`);
 
 export function currentMonthKey(timeZone?: string): string {
   return todayKey(timeZone).substring(0, 7);

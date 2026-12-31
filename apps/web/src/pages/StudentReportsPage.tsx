@@ -6,6 +6,7 @@ import { PERMISSIONS } from '@reportbd/shared';
 import { api } from '../services/api.js';
 import { useLanguage } from '../context/LanguageContext.js';
 import { AdviceThread } from '../components/AdviceThread.js';
+import { PlanTargets } from '../components/PlanVsActual.js';
 import { PermissionGate } from '../components/auth/PermissionGate.js';
 import { Chip, EmptyState, ErrorState, Field, Loading, Notice, PageHeader } from '../components/ui.js';
 import { outcomeStatus } from '../lib/outcomeStatus.js';
@@ -94,6 +95,20 @@ export const StudentReportsPage: React.FC = () => {
             );
           })}
         </ul>
+      )}
+      {query.data.plans.length > 0 && (
+        <section className="space-y-4">
+          <h2 className="text-lg font-bold">{t('supervisor.sharedPlans')}</h2>
+          <div className="sheet ruled">
+            {query.data.plans.map((plan) => (
+              <details key={plan.monthKey} className="px-4">
+                <summary className="min-h-11 cursor-pointer py-3 font-semibold">{formatMonthKey(plan.monthKey)}</summary>
+                <PlanTargets targets={plan.targets} />
+                {plan.notes && <p className="whitespace-pre-wrap break-words border-t border-rule py-3 text-sm">{plan.notes}</p>}
+              </details>
+            ))}
+          </div>
+        </section>
       )}
       <section className="grid items-start gap-7 xl:grid-cols-[2fr_3fr]">
         <div className="space-y-4">

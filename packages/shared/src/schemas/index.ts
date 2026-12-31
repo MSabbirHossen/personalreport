@@ -1,7 +1,7 @@
 import { z } from 'zod/v3';
 
-// ==================== User & Profile ====================
-export const UserProfileSchema = z.object({
+// User & Profile
+const UserProfileSchema = z.object({
   education: z.string().max(100).optional(),
   institution: z.string().max(150).optional(),
   department: z.string().max(100).optional(),
@@ -15,11 +15,10 @@ export const UserProfileSchema = z.object({
 
 export const UpdateProfileInputSchema = z.object({
   name: z.string().min(2).max(100),
-  photoUrl: z.string().url().optional().or(z.literal('')),
   profile: UserProfileSchema.optional(),
 });
 
-// ==================== Daily Reporting ====================
+// Daily Reporting
 export const DateKeySchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date format (YYYY-MM-DD)')
@@ -74,7 +73,6 @@ export const SaveDailyReportInputSchema = z
       }
     }
 
-    // Card 5: Attended classes cannot exceed total classes held
     const totalClasses = data.values['class_total_count'];
     const attendedClasses = data.values['class_attended_count'];
     if (
@@ -92,7 +90,7 @@ export const SaveDailyReportInputSchema = z
     }
   });
 
-// ==================== Monthly Plan ====================
+// Monthly Plan
 export const SaveMonthlyPlanInputSchema = z.object({
   monthKey: MonthKeySchema,
   targets: z.record(MetricKeySchema, z.union([z.number(), MetricTextSchema])).refine(withinMetricLimit, METRIC_LIMIT_MESSAGE),
@@ -100,7 +98,7 @@ export const SaveMonthlyPlanInputSchema = z.object({
   revision: z.number().int().nonnegative().optional(),
 });
 
-// ==================== Monthly Outcome ====================
+// Monthly Outcome
 export const SaveMonthlyOutcomeInputSchema = z.object({
   monthKey: MonthKeySchema,
   manualValues: z
@@ -116,12 +114,7 @@ export const SaveMonthlyOutcomeInputSchema = z.object({
   revision: z.number().int().nonnegative().optional(),
 });
 
-export const SubmitMonthlyOutcomeInputSchema = z.object({
-  monthKey: MonthKeySchema,
-  revision: z.number().int().nonnegative(),
-});
-
-// ==================== Supervisor Review & Advice ====================
+// Supervisor Review & Advice
 export const ReviewOutcomeInputSchema = z.object({
   outcomeId: z.string(),
   action: z.enum(['acknowledge', 'return']),
@@ -154,7 +147,7 @@ export const SupervisorQueueQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).optional().default(20),
 });
 
-// ==================== Organization Admin ====================
+// Organization Admin
 export const CreateInvitationInputSchema = z.object({
   email: z.string().email(),
   role: z.enum(['student', 'supervisor', 'org_admin']),

@@ -122,7 +122,8 @@ describe('Real MongoDB Integration Verification (Stage 3)', () => {
 
       client = new MongoClient(mongoUri, {
         directConnection: true,
-        serverSelectionTimeoutMS: 15000,
+        // CI may still be starting its server; a local one answers at once or is not there
+        serverSelectionTimeoutMS: process.env.CI ? 15000 : 1500,
         connectTimeoutMS: 15000,
       });
       await client.connect();

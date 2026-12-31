@@ -13,7 +13,6 @@ import { dailyReportsRouter } from './routes/dailyReports.js';
 import { monthlyPlansRouter } from './routes/monthlyPlans.js';
 import { monthlyOutcomesRouter } from './routes/monthlyOutcomes.js';
 import { adviceRouter } from './routes/advice.js';
-import { templatesRouter } from './routes/templates.js';
 import { supervisorRouter } from './routes/supervisor.js';
 import { organizationRouter } from './routes/organization.js';
 import { invitationsRouter } from './routes/invitations.js';
@@ -23,7 +22,7 @@ import { generalApiLimiter } from './middleware/rateLimiter.js';
 
 export const app = express();
 
-// Configure trust proxy setting for reverse proxies (Nginx, AWS ALB, Cloudflare)
+// Behind a proxy, the visitor's address is in a header
 if (config.trustProxy) {
   app.set('trust proxy', 1);
 }
@@ -32,7 +31,6 @@ if (config.trustProxy) {
 // into an object, which MongoDB would execute as an operator.
 app.set('query parser', 'simple');
 
-// Validate critical security configuration at startup
 const configValidation = validateStartupConfig();
 if (!configValidation.valid) {
   logger.error('config_invalid', { errors: configValidation.errors });
@@ -49,7 +47,6 @@ if (config.isProduction && !config.trustProxy) {
 
 app.use(requestLogger);
 
-// Global Security Middlewares
 const helmetMiddleware: any = (helmet as any).default || helmet;
 app.use(
   helmetMiddleware({
@@ -57,36 +54,19 @@ app.use(
   })
 );
 
-// The phone app (apps/mobile) sends these origins, on iOS and Android
-const APP_ORIGINS = ['capacitor://localhost', 'https://localhost'];
+const LOCALHOST = /^(https?|capacitor):\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 
-// Strict CORS Policy
+/** The live API answers only the addresses in CORS_ORIGIN. During development any localhost address works too. */
+function isAllowedOrigin(origin: string): boolean {
+  if (config.cors.allowedOrigins.includes(origin)) return true;
+  return !config.isProduction && (config.cors.isWildcardAllowed || LOCALHOST.test(origin));
+}
+
 const corsOptions: cors.CorsOptions = {
-  origin: (requestOrigin, callback) => {
-    // Non-browser or server-to-server requests (no Origin header)
-    if (!requestOrigin) {
-      return callback(null, true);
-    }
-
-    if (config.isProduction) {
-      const isLocalhost = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(requestOrigin);
-      // In production, reject wildcards and match allowed origins (or localhost if explicitly enabled)
-      if (
-        config.cors.allowedOrigins.includes(requestOrigin) ||
-        (isLocalhost && (process.env.ALLOW_LOCALHOST_CORS === 'true' || config.cors.allowedOrigins.some(o => !APP_ORIGINS.includes(o) && (o.includes('localhost') || o.includes('127.0.0.1')))))
-      ) {
-        return callback(null, true);
-      }
-      return callback(new Error(`Origin ${requestOrigin} not permitted by CORS policy.`));
-    }
-
-    // In local development, permit configured origins or localhost/127.0.0.1
-    const isLocalhost = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(requestOrigin);
-    if (config.cors.isWildcardAllowed || isLocalhost || APP_ORIGINS.includes(requestOrigin) || config.cors.allowedOrigins.includes(requestOrigin)) {
-      return callback(null, true);
-    }
-
-    return callback(new Error(`Origin ${requestOrigin} not permitted by CORS policy.`));
+  origin: (origin, callback) => {
+    // Requests from outside a browser carry no origin
+    if (!origin || isAllowedOrigin(origin)) return callback(null, true);
+    callback(new Error(`Origin ${origin} not permitted by CORS policy.`));
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
@@ -96,7 +76,7 @@ const corsOptions: cors.CorsOptions = {
 app.use(cors(corsOptions));
 app.use(express.json({ limit: '200kb' }));
 
-// Root & Liveness check (API process up) - supports '/', '/health', and '/api/health'
+// The process is running
 app.get(['/', '/health', '/api/health'], (_req, res) => {
   res.json({
     status: 'ok',
@@ -106,7 +86,7 @@ app.get(['/', '/health', '/api/health'], (_req, res) => {
   });
 });
 
-// Readiness check (Distinguishes process availability from database connectivity)
+// The database can be reached too
 app.get(['/health/ready', '/api/health/ready'], async (_req, res) => {
   const dbHealthy = await isDatabaseHealthy();
   if (dbHealthy) {
@@ -124,7 +104,6 @@ app.get(['/health/ready', '/api/health/ready'], async (_req, res) => {
   }
 });
 
-// API v1 Routes
 const v1 = express.Router();
 
 // Responses hold personal reports: keep them out of browser and proxy caches
@@ -133,17 +112,12 @@ v1.use((_req, res, next) => {
   next();
 });
 
-// General API Rate Limiting across all v1 routes
 v1.use(generalApiLimiter);
 
-// Self / Profile routes: authenticated users without membership can still access their own profile
+// These two also work without a role: for newcomers and suspended members
 v1.use('/me', requireAuth, meRouter);
-
-// Invitations (preview & accept)
 v1.use('/invitations', invitationsRouter);
 
-// Organization-scoped routes: strictly require BOTH identity and active membership
-v1.use('/templates', requireAuth, requireActiveMembership, templatesRouter);
 v1.use('/daily-reports', requireAuth, requireActiveMembership, dailyReportsRouter);
 v1.use('/monthly-plans', requireAuth, requireActiveMembership, monthlyPlansRouter);
 v1.use('/monthly-outcomes', requireAuth, requireActiveMembership, monthlyOutcomesRouter);
@@ -158,7 +132,6 @@ app.use((_req, res) => {
   res.status(404).json({ code: 'NOT_FOUND', message: 'No such API endpoint.' });
 });
 
-// Error handling middleware
 app.use(errorHandler);
 
 export default app;

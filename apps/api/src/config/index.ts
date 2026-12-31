@@ -4,7 +4,6 @@ dotenv.config();
 const nodeEnv = process.env.NODE_ENV || 'development';
 const isProduction = nodeEnv === 'production';
 
-// Strict CORS validation: In production, require explicit origin allowlist.
 const rawCorsOrigin = process.env.CORS_ORIGIN || '';
 const parsedCorsOrigins: string[] = rawCorsOrigin
   .split(',')
@@ -21,7 +20,6 @@ export const config = {
   cors: {
     raw: rawCorsOrigin,
     allowedOrigins: parsedCorsOrigins,
-    // Wildcard is never permitted in production
     isWildcardAllowed: !isProduction && (rawCorsOrigin === '*' || parsedCorsOrigins.length === 0),
   },
   firebase: {
@@ -29,10 +27,9 @@ export const config = {
     clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
     privateKey: process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, '\n'),
   },
-  // Isolated development/test mock auth: STRICTLY forbidden in production
+  // Lets the token "mock-token" sign in during development
   allowDevMockAuth: !isProduction && process.env.ALLOW_DEV_MOCK_AUTH === 'true',
-  // Trusted reverse proxy configuration (e.g. Nginx, Cloudflare, AWS ALB)
-  // Vercel always terminates requests at its own proxy
+  // Vercel always has its own proxy in front
   trustProxy: process.env.TRUST_PROXY === 'true' || Boolean(process.env.VERCEL),
 };
 

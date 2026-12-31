@@ -23,6 +23,24 @@ export const ProgressBar: React.FC<{ ratio: number }> = ({ ratio }) => (
 export const ratioOf = (actual: unknown, target: unknown): number | null =>
   typeof target === 'number' && target > 0 ? (typeof actual === 'number' ? actual : 0) / target : null;
 
+/** The targets of one plan, without results. */
+export const PlanTargets: React.FC<{ targets: Values }> = ({ targets }) => {
+  const { locale } = useLanguage();
+  const format = useMetricFormat();
+  return (
+    <table className="w-full text-sm">
+      <tbody className="ruled">
+        {ALL_METRICS.filter((metric) => typeof targets[metric.id] === 'number').map((metric) => (
+          <tr key={metric.id}>
+            <th scope="row" className="py-2 text-start font-normal">{metricLabel(metric, locale)}</th>
+            <td className="py-2 text-end font-semibold tabular-nums">{format(metric, targets[metric.id])}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+};
+
 /** Lines without a plan or a result are left out: they would only hide the ones that matter. */
 export const PlanVsActual: React.FC<{ targets: Values; actuals: Values }> = ({ targets, actuals }) => {
   const { t, locale, formatNumber } = useLanguage();

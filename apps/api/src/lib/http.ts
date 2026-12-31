@@ -1,4 +1,5 @@
 import { Response } from 'express';
+import { ObjectId } from 'mongodb';
 import { logger } from './logger.js';
 
 /**
@@ -24,4 +25,11 @@ export function sendRouteError(res: Response, err: any, code: string): void {
     stack: err?.stack,
   });
   res.status(500).json({ code, message: 'Something went wrong on our side. Please try again.' });
+}
+
+/** The id from a URL, or null after answering 400 when it cannot be one. */
+export function parseObjectId(id: string, res: Response): ObjectId | null {
+  if (ObjectId.isValid(id)) return new ObjectId(id);
+  res.status(400).json({ code: 'INVALID_ID', message: 'Malformed identifier.' });
+  return null;
 }

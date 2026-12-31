@@ -1,22 +1,24 @@
 import { Router, Response } from 'express';
 import crypto from 'node:crypto';
-import { Db, ObjectId } from 'mongodb';
+import { ObjectId } from 'mongodb';
 import { AuthenticatedRequest, requirePermission, requireAnyPermission } from '../middleware/auth.js';
 import { getDb } from '../db/mongo.js';
-import { sendRouteError } from '../lib/http.js';
+import { parseObjectId, sendRouteError } from '../lib/http.js';
+import { dayEnd, dayStart } from '../lib/dates.js';
 import {
   CreateInvitationInputSchema,
   AssignSupervisorInputSchema,
   UpdateMemberInputSchema,
   AuditEventsQuerySchema,
+  DateKeySchema,
   PERMISSIONS,
 } from '@reportbd/shared';
-import { logAuditEvent } from '../services/audit.js';
+import { auditActor, logAuditEvent } from '../services/audit.js';
+import { loadUsers } from '../services/people.js';
 import { inviteRateLimiter, sensitiveOpsLimiter } from '../middleware/rateLimiter.js';
 
 export const organizationRouter = Router();
 
-// Enforce org_admin permissions
 organizationRouter.use(
   requireAnyPermission([
     PERMISSIONS.ORG_USERS_READ,
@@ -25,13 +27,6 @@ organizationRouter.use(
     PERMISSIONS.ORG_AUDIT_READ,
   ])
 );
-
-async function loadUsers(db: Db, ids: string[]): Promise<Record<string, any>> {
-  const objectIds = Array.from(new Set(ids)).filter((id) => ObjectId.isValid(id)).map((id) => new ObjectId(id));
-  if (objectIds.length === 0) return {};
-  const users = await db.collection('users').find({ _id: { $in: objectIds } }).toArray();
-  return Object.fromEntries(users.map((u) => [u._id.toString(), u]));
-}
 
 // GET /api/v1/organization/users — Members of the organization, with names
 organizationRouter.get('/users', requirePermission(PERMISSIONS.ORG_USERS_READ), async (req: AuthenticatedRequest, res: Response) => {
@@ -51,7 +46,6 @@ organizationRouter.get('/users', requirePermission(PERMISSIONS.ORG_USERS_READ), 
         userId: m.userId,
         name: people[m.userId]?.name || '',
         email: people[m.userId]?.email || '',
-        photoUrl: people[m.userId]?.photoUrl || '',
         roles: m.roles || [],
         status: m.status,
         joinedAt: m.joinedAt || m.createdAt || null,
@@ -96,9 +90,7 @@ organizationRouter.patch('/users/:userId', sensitiveOpsLimiter, requirePermissio
     await db.collection('memberships').updateOne({ orgId: user.orgId!, userId: targetId }, { $set: update });
 
     await logAuditEvent(db, {
-      orgId: user.orgId!,
-      actorId: user.userId,
-      actorRole: user.roles[0],
+      ...auditActor(req),
       action: body.status === 'suspended' ? 'member.suspended' : body.status === 'active' ? 'member.reactivated' : 'member.roles_changed',
       entityType: 'membership',
       entityId: membership._id.toString(),
@@ -109,8 +101,6 @@ organizationRouter.patch('/users/:userId', sensitiveOpsLimiter, requirePermissio
         previousStatus: membership.status,
         status: update.status,
       },
-      ip: req.ip,
-      userAgent: req.get('user-agent'),
     });
 
     res.json({ success: true, roles: update.roles || membership.roles, status: update.status || membership.status });
@@ -187,9 +177,7 @@ organizationRouter.post('/assignments', requirePermission(PERMISSIONS.ORG_ASSIGN
     }
 
     await logAuditEvent(db, {
-      orgId: user.orgId!,
-      actorId: user.userId,
-      actorRole: user.roles[0],
+      ...auditActor(req),
       action: 'assignment.created',
       entityType: 'supervisorAssignment',
       entityId: insertedId,
@@ -198,8 +186,6 @@ organizationRouter.post('/assignments', requirePermission(PERMISSIONS.ORG_ASSIGN
         supervisorId: body.supervisorId,
         startAt: assignmentDoc.startAt,
       },
-      ip: req.ip,
-      userAgent: req.get('user-agent'),
     });
 
     res.json({ success: true, assignment: { id: insertedId, ...assignmentDoc } });
@@ -228,14 +214,10 @@ organizationRouter.delete('/assignments/:id', requirePermission(PERMISSIONS.ORG_
       return;
     }
     await logAuditEvent(db, {
-      orgId: user.orgId!,
-      actorId: user.userId,
-      actorRole: user.roles[0],
+      ...auditActor(req),
       action: 'assignment.ended',
       entityType: 'supervisorAssignment',
       entityId: id,
-      ip: req.ip,
-      userAgent: req.get('user-agent'),
     });
     res.json({ success: true });
   } catch (err: any) {
@@ -288,7 +270,6 @@ organizationRouter.post('/invitations', inviteRateLimiter, requirePermission(PER
       return;
     }
 
-    // Generate cryptographically secure token
     const token = crypto.randomBytes(24).toString('hex');
     const expiresInDays = body.expiresInDays || 7;
     const expiresAt = new Date(now.getTime() + expiresInDays * 24 * 60 * 60 * 1000).toISOString();
@@ -311,9 +292,7 @@ organizationRouter.post('/invitations', inviteRateLimiter, requirePermission(PER
 
     // Record audit event (redacting the token)
     await logAuditEvent(db, {
-      orgId: user.orgId!,
-      actorId: user.userId,
-      actorRole: user.roles[0],
+      ...auditActor(req),
       action: 'invitation.created',
       entityType: 'invitation',
       entityId: insertResult.insertedId.toString(),
@@ -323,8 +302,6 @@ organizationRouter.post('/invitations', inviteRateLimiter, requirePermission(PER
         branchId: body.branchId,
         expiresInDays,
       },
-      ip: req.ip,
-      userAgent: req.get('user-agent'),
     });
 
     res.json({
@@ -375,13 +352,8 @@ organizationRouter.delete('/invitations/:id', requirePermission(PERMISSIONS.ORG_
     const db = await getDb();
     const nowIso = new Date().toISOString();
 
-    let objectId: ObjectId;
-    try {
-      objectId = new ObjectId(id);
-    } catch {
-      res.status(400).json({ code: 'INVALID_ID', message: 'Malformed invitation ID' });
-      return;
-    }
+    const objectId = parseObjectId(id, res);
+    if (!objectId) return;
 
     const result = await db.collection('invitations').updateOne(
       { _id: objectId, orgId: user.orgId!, status: 'pending' },
@@ -393,17 +365,12 @@ organizationRouter.delete('/invitations/:id', requirePermission(PERMISSIONS.ORG_
       return;
     }
 
-    // Record audit event
     await logAuditEvent(db, {
-      orgId: user.orgId!,
-      actorId: user.userId,
-      actorRole: user.roles[0],
+      ...auditActor(req),
       action: 'invitation.revoked',
       entityType: 'invitation',
       entityId: id,
       metadata: { status: 'revoked' },
-      ip: req.ip,
-      userAgent: req.get('user-agent'),
     });
 
     res.json({ success: true, message: 'Invitation revoked successfully.' });
@@ -412,7 +379,7 @@ organizationRouter.delete('/invitations/:id', requirePermission(PERMISSIONS.ORG_
   }
 });
 
-// GET /api/v1/organization/audit-events — ADMINISTRATIVE AUDIT LOG EXPLORER (ADMIN-07)
+// GET /api/v1/organization/audit-events — The activity log
 organizationRouter.get('/audit-events', sensitiveOpsLimiter, requirePermission(PERMISSIONS.ORG_AUDIT_READ), async (req: AuthenticatedRequest, res: Response) => {
   try {
     const user = req.user!;
@@ -430,32 +397,20 @@ organizationRouter.get('/audit-events', sensitiveOpsLimiter, requirePermission(P
     const { from, to, actorId, action, entityType, limit = 50, offset = 0 } = parsedQuery.data;
     const db = await getDb();
 
-    // Strict organization scoping
     const filter: Record<string, any> = {
       orgId: user.orgId!,
+      ...(actorId && { actorId }),
+      ...(action && { action }),
+      ...(entityType && { entityType }),
     };
 
-    if (actorId) {
-      filter.actorId = actorId;
-    }
-
-    if (action) {
-      filter.action = action;
-    }
-
-    if (entityType) {
-      filter.entityType = entityType;
-    }
-
+    // A bare day means that day in Bangladesh
+    const isDay = (value: string) => DateKeySchema.safeParse(value).success;
     if (from || to) {
-      filter.time = {};
-      if (from) {
-        filter.time.$gte = from;
-      }
-      if (to) {
-        // If 'to' is only YYYY-MM-DD, set to end of day
-        filter.time.$lte = to.length === 10 ? `${to}T23:59:59.999Z` : to;
-      }
+      filter.time = {
+        ...(from ? { $gte: isDay(from) ? dayStart(from) : from } : {}),
+        ...(to ? { $lte: isDay(to) ? dayEnd(to) : to } : {}),
+      };
     }
 
     const total = await db.collection('auditEvents').countDocuments(filter);
