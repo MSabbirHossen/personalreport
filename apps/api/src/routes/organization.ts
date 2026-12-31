@@ -1,6 +1,6 @@
 import { Router, Response } from 'express';
 import crypto from 'node:crypto';
-import { Db, ObjectId } from 'mongodb';
+import { ObjectId } from 'mongodb';
 import { AuthenticatedRequest, requirePermission, requireAnyPermission } from '../middleware/auth.js';
 import { getDb } from '../db/mongo.js';
 import { parseObjectId, sendRouteError } from '../lib/http.js';
@@ -14,6 +14,7 @@ import {
   PERMISSIONS,
 } from '@reportbd/shared';
 import { auditActor, logAuditEvent } from '../services/audit.js';
+import { loadUsers } from '../services/people.js';
 import { inviteRateLimiter, sensitiveOpsLimiter } from '../middleware/rateLimiter.js';
 
 export const organizationRouter = Router();
@@ -27,13 +28,6 @@ organizationRouter.use(
     PERMISSIONS.ORG_AUDIT_READ,
   ])
 );
-
-async function loadUsers(db: Db, ids: string[]): Promise<Record<string, any>> {
-  const objectIds = Array.from(new Set(ids)).filter((id) => ObjectId.isValid(id)).map((id) => new ObjectId(id));
-  if (objectIds.length === 0) return {};
-  const users = await db.collection('users').find({ _id: { $in: objectIds } }).toArray();
-  return Object.fromEntries(users.map((u) => [u._id.toString(), u]));
-}
 
 // GET /api/v1/organization/users — Members of the organization, with names
 organizationRouter.get('/users', requirePermission(PERMISSIONS.ORG_USERS_READ), async (req: AuthenticatedRequest, res: Response) => {
