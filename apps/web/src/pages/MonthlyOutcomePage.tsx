@@ -10,17 +10,11 @@ import { PrintSheet } from '../components/PrintParts.js';
 import { UnsavedGuard } from '../components/UnsavedGuard.js';
 import { Chip, ConfirmDialog, ErrorState, Field, Loading, MonthPicker, Notice, PageHeader } from '../components/ui.js';
 import { errorKey } from '../lib/errors.js';
-import { outcomeStatus } from '../lib/outcomeStatus.js';
+import { outcomeStatus, REFLECTIONS } from '../lib/outcomeStatus.js';
 import { currentMonthKey, daysOfMonth, todayKey } from '../lib/dates.js';
 import { sectionsFilled } from '../lib/metrics.js';
 import { useMonthParam } from '../lib/useMonthParam.js';
 import { printPage } from '../lib/platform.js';
-
-const REFLECTIONS = [
-  ['achievements', 'outcome.achievements'],
-  ['challenges', 'outcome.challenges'],
-  ['nextMonthPriorities', 'outcome.nextMonth'],
-] as const;
 
 type Reflections = Partial<Record<(typeof REFLECTIONS)[number][0], string>>;
 

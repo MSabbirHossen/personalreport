@@ -10,7 +10,7 @@ import { PermissionGate } from '../components/auth/PermissionGate.js';
 import { PlanVsActual } from '../components/PlanVsActual.js';
 import { Chip, ErrorState, Field, Loading, Notice, PageHeader } from '../components/ui.js';
 import { errorKey } from '../lib/errors.js';
-import { outcomeStatus } from '../lib/outcomeStatus.js';
+import { outcomeStatus, REFLECTIONS } from '../lib/outcomeStatus.js';
 import { printPage } from '../lib/platform.js';
 
 type Action = 'acknowledge' | 'return';
@@ -134,13 +134,7 @@ export const SupervisorReportReviewPage: React.FC = () => {
           <section className="space-y-3">
             <h2 className="text-lg font-bold">{t('supervisor.reflections')}</h2>
             <dl className="ruled border-y border-rule">
-              {(
-                [
-                  ['achievements', 'outcome.achievements'],
-                  ['challenges', 'outcome.challenges'],
-                  ['nextMonthPriorities', 'outcome.nextMonth'],
-                ] as const
-              ).map(([key, label]) => (
+              {REFLECTIONS.map(([key, label]) => (
                 <div key={key} className="gap-6 py-3.5 md:grid md:grid-cols-[14rem_1fr]">
                   <dt className="text-sm font-semibold">{t(label)}</dt>
                   <dd className={`whitespace-pre-wrap break-words ${outcome.reflections[key] ? '' : 'text-ink-soft'}`}>
@@ -150,7 +144,6 @@ export const SupervisorReportReviewPage: React.FC = () => {
               ))}
             </dl>
           </section>
-
         </div>
         <div className="no-print space-y-4 xl:w-96 xl:shrink-0">
           {decided ? (
