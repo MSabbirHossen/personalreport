@@ -1,29 +1,18 @@
 import { Locale } from '../types.js';
 
-const BN_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+const DIGITS = { bn: '০১২৩৪৫৬৭৮৯', ar: '٠١٢٣٤٥٦٧٨٩' };
 /**
  * ar-EG rather than ar-SA: the latter defaults to the Hijri calendar, while reports use Gregorian dates.
  * The digits are named because iPhones otherwise write Bangla dates with 0-9.
  */
 const INTL_LOCALE: Record<Locale, string> = { bn: 'bn-BD-u-nu-beng', en: 'en-GB', ar: 'ar-EG-u-nu-arab' };
 
-const AR_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+const DURATION_UNITS: Record<Locale, [string, string]> = { bn: ['ঘ', 'মি'], en: ['h', 'm'], ar: [' س', ' د'] };
 
-export function formatNumber(
-  value: number | string | null | undefined,
-  locale: Locale,
-  _options?: Intl.NumberFormatOptions
-): string {
+export function formatNumber(value: number | string | null | undefined, locale: Locale): string {
   if (value === null || value === undefined || value === '') return '';
-  const numStr = String(value);
-
-  if (locale === 'bn') {
-    return numStr.replace(/\d/g, (d) => BN_DIGITS[Number(d)] ?? d);
-  }
-  if (locale === 'ar') {
-    return numStr.replace(/\d/g, (d) => AR_DIGITS[Number(d)] ?? d);
-  }
-  return numStr;
+  const text = String(value);
+  return locale === 'en' ? text : text.replace(/\d/g, (d) => DIGITS[locale][Number(d)]);
 }
 
 export function formatDate(
@@ -43,44 +32,15 @@ export function formatDate(
   }
 }
 
-export function formatTime(
-  dateInput: string | Date | null | undefined,
-  locale: Locale,
-  options: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit' }
-): string {
-  if (!dateInput) return '';
-  try {
-    const d = typeof dateInput === 'string' ? new Date(dateInput) : dateInput;
-    if (isNaN(d.getTime())) return '';
-    return new Intl.DateTimeFormat(INTL_LOCALE[locale], options).format(d);
-  } catch {
-    return '';
-  }
-}
-
 export function formatDuration(minutes: number | null | undefined, locale: Locale): string {
   if (minutes === null || minutes === undefined) return '';
   if (isNaN(minutes) || minutes < 0) return formatNumber(0, locale);
 
   const hours = Math.floor(minutes / 60);
-  const remainingMins = minutes % 60;
-
-  if (locale === 'bn') {
-    if (hours === 0) return `${formatNumber(remainingMins, 'bn')}মি`;
-    if (remainingMins === 0) return `${formatNumber(hours, 'bn')}ঘ`;
-    return `${formatNumber(hours, 'bn')}ঘ ${formatNumber(remainingMins, 'bn')}মি`;
-  }
-
-  if (locale === 'ar') {
-    if (hours === 0) return `${formatNumber(remainingMins, 'ar')} د`;
-    if (remainingMins === 0) return `${formatNumber(hours, 'ar')} س`;
-    return `${formatNumber(hours, 'ar')} س ${formatNumber(remainingMins, 'ar')} د`;
-  }
-
-  // English
-  if (hours === 0) return `${remainingMins}m`;
-  if (remainingMins === 0) return `${hours}h`;
-  return `${hours}h ${remainingMins}m`;
+  const rest = minutes % 60;
+  const [h, m] = DURATION_UNITS[locale];
+  const parts = [hours > 0 && formatNumber(hours, locale) + h, (rest > 0 || hours === 0) && formatNumber(rest, locale) + m];
+  return parts.filter(Boolean).join(' ');
 }
 
 export function formatMonthKey(monthKey: string, locale: Locale): string {
