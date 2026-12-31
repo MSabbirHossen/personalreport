@@ -52,8 +52,17 @@ function apply(doc: any, update: any, inserting = false, arrayFilters: any[] = [
   for (const [k, v] of Object.entries(update.$push || {})) doc[k] = [...(doc[k] || []), v];
 }
 
+/** The unique indexes that the API relies on. */
+const UNIQUE: Record<string, string[]> = {
+  dailyReports: ['orgId', 'studentId', 'dateKey'],
+  monthlyPlans: ['orgId', 'studentId', 'monthKey'],
+  monthlyOutcomes: ['orgId', 'studentId', 'monthKey'],
+  notifications: ['orgId', 'recipientId', 'idempotencyKey'],
+};
+
 class FakeCollection {
   docs: any[] = [];
+  constructor(private name: string) {}
 
   async findOne(query: any) {
     const found = this.docs.find((d) => matches(d, query));
@@ -80,6 +89,10 @@ class FakeCollection {
   }
   async insertOne(doc: any) {
     const _id = doc._id ?? new ObjectId();
+    const unique = UNIQUE[this.name];
+    if (unique?.every((key) => doc[key] !== undefined) && this.docs.some((d) => unique.every((key) => d[key] === doc[key]))) {
+      throw Object.assign(new Error('E11000 duplicate key error'), { code: 11000 });
+    }
     this.docs.push({ ...doc, _id });
     return { insertedId: _id };
   }
@@ -117,9 +130,9 @@ class FakeCollection {
 }
 
 export class FakeDb {
-  private collections: Record<string, FakeCollection> = {};
+  collections: Record<string, FakeCollection> = {};
   collection(name: string): any {
-    return (this.collections[name] ??= new FakeCollection());
+    return (this.collections[name] ??= new FakeCollection(name));
   }
   async command() {
     return { ok: 1 };
