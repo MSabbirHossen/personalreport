@@ -359,4 +359,17 @@ describe('Access control regressions', () => {
     assert.equal(res.status, 403);
     assert.ok(!JSON.stringify(res.body).includes('Faraway'));
   });
+
+  test('supervisors do not receive a student\'s phone number, address or other profile details', async () => {
+    const studentId = await addMember('s@x.example', ['student']);
+    const supervisorId = await addMember('sup@x.example', ['supervisor']);
+    await db.collection('users').updateOne({ email: 's@x.example' }, { $set: { profile: { contactNumber: '01700-secret' } } });
+    await db.collection('supervisorAssignments').insertOne({ orgId: ORG, studentId, supervisorId, status: 'active' });
+    const { insertedId } = await db.collection('monthlyOutcomes').insertOne({ orgId: ORG, studentId, monthKey: '2026-01', status: 'submitted' });
+    for (const path of ['/supervisor/students', `/supervisor/reports/${insertedId}`]) {
+      const res = await call(path, 'sup@x.example');
+      assert.equal(res.status, 200);
+      assert.ok(!JSON.stringify(res.body).includes('01700-secret'), path);
+    }
+  });
 });

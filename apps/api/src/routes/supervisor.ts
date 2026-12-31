@@ -289,8 +289,6 @@ supervisorRouter.get('/students', requirePermission(PERMISSIONS.SUPERVISOR_STUDE
         id: s._id.toString(),
         name: s.name,
         email: s.email,
-        photoUrl: s.photoUrl,
-        profile: s.profile,
       })),
     });
   } catch (err: any) {
@@ -426,7 +424,6 @@ supervisorRouter.get('/reports/:outcomeId', requirePermission(PERMISSIONS.SUPERV
         id: outcome.studentId,
         name: studentUser?.name || 'Unknown',
         email: studentUser?.email || '',
-        profile: studentUser?.profile || {},
       },
       plan: plan
         ? {
