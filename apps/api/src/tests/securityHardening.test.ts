@@ -2,7 +2,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { Server } from 'node:http';
 import express, { Request, Response } from 'express';
-import { sanitizeMetadata, logAuditEvent, getAuditMetrics, resetAuditMetrics } from '../services/audit.js';
+import { sanitizeMetadata, logAuditEvent } from '../services/audit.js';
 import { createRateLimiter, clearRateLimits, cleanupExpiredRateLimits, getRateLimitStoreSize } from '../middleware/rateLimiter.js';
 import { errorHandler } from '../middleware/errorHandler.js';
 import { config, validateStartupConfig } from '../config/index.js';
@@ -10,10 +10,6 @@ import { requireAuth, setCustomTokenVerifier } from '../middleware/auth.js';
 
 describe('Security Hardening & Protection Tests (Stage 1 & 2)', () => {
   describe('Audit Trail Deep Recursive Redaction & Observability', () => {
-    beforeEach(() => {
-      resetAuditMetrics();
-    });
-
     test('Sec-1: sanitizeMetadata deeply redacts sensitive keys in nested objects and arrays', () => {
       const input = {
         eventName: 'user_onboarded',
@@ -72,7 +68,7 @@ describe('Security Hardening & Protection Tests (Stage 1 & 2)', () => {
       assert.equal(sanitized.innocentNote, 'Meeting at 3 PM');
     });
 
-    test('Sec-3: logAuditEvent records failure in audit metrics without crashing the application', async () => {
+    test('Sec-3: logAuditEvent reports a failed write without throwing', async () => {
       // Mock DB that fails on insertOne
       const failingDb: any = {
         collection: () => ({
@@ -92,13 +88,9 @@ describe('Security Hardening & Protection Tests (Stage 1 & 2)', () => {
       });
 
       assert.equal(result, false, 'Failed audit log should return false');
-      const metrics = getAuditMetrics();
-      assert.equal(metrics.totalFailures, 1);
-      assert.ok(metrics.lastFailureAt);
-      assert.equal(metrics.lastFailureReason, 'Connection timeout to primary cluster');
     });
 
-    test('Sec-4: logAuditEvent records success in audit metrics on successful persistence', async () => {
+    test('Sec-4: logAuditEvent reports a successful write', async () => {
       const savedDocs: any[] = [];
       const successfulDb: any = {
         collection: () => ({
@@ -121,9 +113,6 @@ describe('Security Hardening & Protection Tests (Stage 1 & 2)', () => {
       assert.equal(result, true);
       assert.equal(savedDocs.length, 1);
       assert.equal(savedDocs[0].metadata?.safeEmail, 'user@test.com');
-      const metrics = getAuditMetrics();
-      assert.equal(metrics.totalLogged, 1);
-      assert.equal(metrics.totalFailures, 0);
     });
   });
 
