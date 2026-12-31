@@ -13,7 +13,7 @@ import {
   DateKeySchema,
   PERMISSIONS,
 } from '@reportbd/shared';
-import { logAuditEvent } from '../services/audit.js';
+import { auditActor, logAuditEvent } from '../services/audit.js';
 import { inviteRateLimiter, sensitiveOpsLimiter } from '../middleware/rateLimiter.js';
 
 export const organizationRouter = Router();
@@ -98,9 +98,7 @@ organizationRouter.patch('/users/:userId', sensitiveOpsLimiter, requirePermissio
     await db.collection('memberships').updateOne({ orgId: user.orgId!, userId: targetId }, { $set: update });
 
     await logAuditEvent(db, {
-      orgId: user.orgId!,
-      actorId: user.userId,
-      actorRole: user.roles[0],
+      ...auditActor(req),
       action: body.status === 'suspended' ? 'member.suspended' : body.status === 'active' ? 'member.reactivated' : 'member.roles_changed',
       entityType: 'membership',
       entityId: membership._id.toString(),
@@ -111,8 +109,6 @@ organizationRouter.patch('/users/:userId', sensitiveOpsLimiter, requirePermissio
         previousStatus: membership.status,
         status: update.status,
       },
-      ip: req.ip,
-      userAgent: req.get('user-agent'),
     });
 
     res.json({ success: true, roles: update.roles || membership.roles, status: update.status || membership.status });
@@ -189,9 +185,7 @@ organizationRouter.post('/assignments', requirePermission(PERMISSIONS.ORG_ASSIGN
     }
 
     await logAuditEvent(db, {
-      orgId: user.orgId!,
-      actorId: user.userId,
-      actorRole: user.roles[0],
+      ...auditActor(req),
       action: 'assignment.created',
       entityType: 'supervisorAssignment',
       entityId: insertedId,
@@ -200,8 +194,6 @@ organizationRouter.post('/assignments', requirePermission(PERMISSIONS.ORG_ASSIGN
         supervisorId: body.supervisorId,
         startAt: assignmentDoc.startAt,
       },
-      ip: req.ip,
-      userAgent: req.get('user-agent'),
     });
 
     res.json({ success: true, assignment: { id: insertedId, ...assignmentDoc } });
@@ -230,14 +222,10 @@ organizationRouter.delete('/assignments/:id', requirePermission(PERMISSIONS.ORG_
       return;
     }
     await logAuditEvent(db, {
-      orgId: user.orgId!,
-      actorId: user.userId,
-      actorRole: user.roles[0],
+      ...auditActor(req),
       action: 'assignment.ended',
       entityType: 'supervisorAssignment',
       entityId: id,
-      ip: req.ip,
-      userAgent: req.get('user-agent'),
     });
     res.json({ success: true });
   } catch (err: any) {
@@ -313,9 +301,7 @@ organizationRouter.post('/invitations', inviteRateLimiter, requirePermission(PER
 
     // Record audit event (redacting the token)
     await logAuditEvent(db, {
-      orgId: user.orgId!,
-      actorId: user.userId,
-      actorRole: user.roles[0],
+      ...auditActor(req),
       action: 'invitation.created',
       entityType: 'invitation',
       entityId: insertResult.insertedId.toString(),
@@ -325,8 +311,6 @@ organizationRouter.post('/invitations', inviteRateLimiter, requirePermission(PER
         branchId: body.branchId,
         expiresInDays,
       },
-      ip: req.ip,
-      userAgent: req.get('user-agent'),
     });
 
     res.json({
@@ -390,17 +374,12 @@ organizationRouter.delete('/invitations/:id', requirePermission(PERMISSIONS.ORG_
       return;
     }
 
-    // Record audit event
     await logAuditEvent(db, {
-      orgId: user.orgId!,
-      actorId: user.userId,
-      actorRole: user.roles[0],
+      ...auditActor(req),
       action: 'invitation.revoked',
       entityType: 'invitation',
       entityId: id,
       metadata: { status: 'revoked' },
-      ip: req.ip,
-      userAgent: req.get('user-agent'),
     });
 
     res.json({ success: true, message: 'Invitation revoked successfully.' });
