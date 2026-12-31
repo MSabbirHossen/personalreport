@@ -375,4 +375,18 @@ describe('Access control regressions', () => {
       assert.ok(!JSON.stringify(res.body).includes('01700-secret'), path);
     }
   });
+
+  test('a shared plan reaches the supervisor; a draft does not', async () => {
+    const studentId = await addMember('s@x.example', ['student']);
+    const supervisorId = await addMember('sup@x.example', ['supervisor']);
+    await db.collection('supervisorAssignments').insertOne({ orgId: ORG, studentId, supervisorId, status: 'active' });
+    for (const month of ['2026-10', '2026-11']) {
+      await call(`/monthly-plans/${month}`, 's@x.example', send('PUT', { targets: { quran_study_ayat: 50 }, notes: 'n' }));
+    }
+    assert.equal((await call('/monthly-plans/2026-10/share', 's@x.example', send('POST'))).status, 200);
+    const { plans } = (await call(`/supervisor/students/${studentId}/reports`, 'sup@x.example')).body;
+    assert.deepEqual(plans.map((p: any) => [p.monthKey, p.targets.quran_study_ayat, p.notes]), [['2026-10', 50, 'n']]);
+    const inbox = (await call('/notifications', 'sup@x.example')).body.notifications;
+    assert.deepEqual(inbox.map((n: any) => [n.type, n.link]), [['plan_shared', `/supervisor/students/${studentId}/reports`]]);
+  });
 });
