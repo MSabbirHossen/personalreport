@@ -108,7 +108,7 @@ export const App: React.FC = () => (
   <QueryClientProvider client={queryClient}>
     <ThemeProvider>
       <TextSizeProvider>
-        <LanguageProvider defaultLocale="bn">
+        <LanguageProvider>
           <AuthProvider>
             <RouterProvider router={router} />
           </AuthProvider>
