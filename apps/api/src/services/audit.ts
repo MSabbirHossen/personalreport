@@ -40,7 +40,8 @@ export function resetAuditMetrics(): void {
   auditMetrics.lastFailureReason = null;
 }
 
-const SENSITIVE_KEY_REGEX = /(password|token|secret|credential|key|auth|private|cookie|hash)/i;
+// Whole words only: monthKey and replyAuthorRole are safe to show
+const SENSITIVE_KEY_REGEX = /(password|token|secret|credential|api_?key|private_?key|authorization|cookie|hash)/i;
 
 /**
  * Recursively sanitizes metadata before persisting to audit storage.
