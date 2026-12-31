@@ -4,11 +4,13 @@ import { Db, ObjectId } from 'mongodb';
 import { AuthenticatedRequest, requirePermission, requireAnyPermission } from '../middleware/auth.js';
 import { getDb } from '../db/mongo.js';
 import { sendRouteError } from '../lib/http.js';
+import { dayEnd, dayStart } from '../lib/dates.js';
 import {
   CreateInvitationInputSchema,
   AssignSupervisorInputSchema,
   UpdateMemberInputSchema,
   AuditEventsQuerySchema,
+  DateKeySchema,
   PERMISSIONS,
 } from '@reportbd/shared';
 import { logAuditEvent } from '../services/audit.js';
@@ -447,15 +449,13 @@ organizationRouter.get('/audit-events', sensitiveOpsLimiter, requirePermission(P
       filter.entityType = entityType;
     }
 
+    // A bare day means that day in Bangladesh
+    const isDay = (value: string) => DateKeySchema.safeParse(value).success;
     if (from || to) {
-      filter.time = {};
-      if (from) {
-        filter.time.$gte = from;
-      }
-      if (to) {
-        // If 'to' is only YYYY-MM-DD, set to end of day
-        filter.time.$lte = to.length === 10 ? `${to}T23:59:59.999Z` : to;
-      }
+      filter.time = {
+        ...(from ? { $gte: isDay(from) ? dayStart(from) : from } : {}),
+        ...(to ? { $lte: isDay(to) ? dayEnd(to) : to } : {}),
+      };
     }
 
     const total = await db.collection('auditEvents').countDocuments(filter);

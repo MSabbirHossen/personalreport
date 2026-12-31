@@ -325,4 +325,19 @@ describe('Access control regressions', () => {
     assert.equal(save.body.code, 'FUTURE_DATE');
     assert.equal((await call('/monthly-outcomes/2099-01/submit', 's@x.example', send('POST'))).body.code, 'FUTURE_DATE');
   });
+
+  test('the activity log keeps the month readable and filters by days in Bangladesh', async () => {
+    await addMember('boss@x.example', ['org_admin']);
+    await addMember('s@x.example', ['student']);
+    await call('/monthly-outcomes/2026-01/submit', 's@x.example', send('POST'));
+    const log = await call('/organization/audit-events?action=report.submitted', 'boss@x.example');
+    assert.equal(log.body.events[0].metadata.monthKey, '2026-01');
+
+    // 1:30 at night on 5 March in Dhaka
+    await db.collection('auditEvents').insertOne({ orgId: ORG, action: 'night', time: '2026-03-04T19:30:00.000Z' });
+    const on = async (day: string) =>
+      (await call(`/organization/audit-events?action=night&from=${day}&to=${day}`, 'boss@x.example')).body.total;
+    assert.equal(await on('2026-03-05'), 1);
+    assert.equal(await on('2026-03-04'), 0);
+  });
 });
