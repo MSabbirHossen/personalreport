@@ -88,19 +88,12 @@ describe('Multilingual Localization & Metric Translation Tests', () => {
       sleepMinutes: 420,
     };
 
-    const compEn = compareDailySummaries(todaySummary, yesterdaySummary, '2026-10-26', 'en');
-    assert.equal(compEn.categories[0].status, 'increase');
-    assert.equal(compEn.categories[0].diffFormatted, '+1h');
-    assert.equal(compEn.categories[0].label, 'Academic Education');
-
-    const compBn = compareDailySummaries(todaySummary, yesterdaySummary, '2026-10-26', 'bn');
-    assert.equal(compBn.categories[0].status, 'increase');
-    assert.equal(compBn.categories[0].diffFormatted, '+১ঘ');
-    assert.equal(compBn.categories[0].label, 'প্রাতিষ্ঠানিক ও পাঠ্যবই অধ্যয়ন');
-
-    const compAr = compareDailySummaries(todaySummary, yesterdaySummary, '2026-10-26', 'ar');
-    assert.equal(compAr.categories[0].status, 'increase');
-    assert.equal(compAr.categories[0].diffFormatted, '+١ س');
-    assert.equal(compAr.categories[0].label, 'الدراسة الأكاديمية والمنهجية');
+    const first = (lang: 'bn' | 'en' | 'ar') => {
+      const [row] = compareDailySummaries(todaySummary, yesterdaySummary, lang);
+      return [row.label, row.change];
+    };
+    assert.deepEqual(first('en'), ['Academic Education', '+1h']);
+    assert.deepEqual(first('bn'), ['প্রাতিষ্ঠানিক ও পাঠ্যবই অধ্যয়ন', '+১ঘ']);
+    assert.deepEqual(first('ar'), ['الدراسة الأكاديمية والمنهجية', '+١ س']);
   });
 });

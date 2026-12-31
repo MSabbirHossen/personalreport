@@ -119,14 +119,9 @@ const MetricRow: React.FC<{
   );
 };
 
-const DayComparison: React.FC<{ values: Values; before: Values | null; dateBefore: string }> = ({ values, before, dateBefore }) => {
+const DayComparison: React.FC<{ values: Values; before: Values | null }> = ({ values, before }) => {
   const { t, locale } = useLanguage();
-  const { categories } = compareDailySummaries(
-    calculateDailySummary(values),
-    before ? calculateDailySummary(before) : null,
-    dateBefore,
-    locale
-  );
+  const rows = before ? compareDailySummaries(calculateDailySummary(values), calculateDailySummary(before), locale) : [];
   const cell = 'px-3 py-2.5 sm:px-4';
   return (
     <section className="space-y-3">
@@ -145,12 +140,12 @@ const DayComparison: React.FC<{ values: Values; before: Values | null; dateBefor
               </tr>
             </thead>
             <tbody className="ruled">
-              {categories.map((item) => (
-                <tr key={item.id}>
-                  <th scope="row" className={`${cell} text-start font-normal`}>{item.label}</th>
-                  <td className={`${cell} text-end font-semibold tabular-nums`}>{item.todayValue === null ? '–' : item.todayFormatted}</td>
-                  <td className={`${cell} text-end tabular-nums text-ink-soft`}>{item.yesterdayValue === null ? '–' : item.yesterdayFormatted}</td>
-                  <td className={`${cell} text-end tabular-nums`}>{item.status === 'no_comparison' ? '–' : item.diffFormatted}</td>
+              {rows.map((row) => (
+                <tr key={row.id}>
+                  <th scope="row" className={`${cell} text-start font-normal`}>{row.label}</th>
+                  <td className={`${cell} text-end font-semibold tabular-nums`}>{row.today ?? '–'}</td>
+                  <td className={`${cell} text-end tabular-nums text-ink-soft`}>{row.yesterday ?? '–'}</td>
+                  <td className={`${cell} text-end tabular-nums`}>{row.change ?? '–'}</td>
                 </tr>
               ))}
             </tbody>
@@ -501,7 +496,7 @@ export const DailyReportPage: React.FC = () => {
             </div>
           </form>
 
-          <DayComparison values={values} before={before} dateBefore={dateBefore} />
+          <DayComparison values={values} before={before} />
         </>
       )}
       {/* Last, because the closed dialog would otherwise push the page down */}
