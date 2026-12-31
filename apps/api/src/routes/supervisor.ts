@@ -201,7 +201,7 @@ supervisorRouter.get('/students/:studentId/reports', requirePermission(PERMISSIO
     // A plan stays private until the student shares it
     const plans = await db
       .collection('monthlyPlans')
-      .find({ orgId: user.orgId, studentId, status: { $in: ['shared', 'acknowledged'] } })
+      .find({ orgId: user.orgId, studentId, status: 'shared' })
       .sort({ monthKey: -1 })
       .limit(12)
       .toArray();
