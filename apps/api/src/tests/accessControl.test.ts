@@ -121,6 +121,32 @@ describe('Access control regressions', () => {
     assert.equal((await call(`/supervisor/reports/${submitted}`, 'sup@x.example')).status, 200);
   });
 
+  test('reviewers get the monthly totals but never the daily entries behind them', async () => {
+    const studentId = await addMember('s1@x.example', ['student']);
+    const supervisorId = await addMember('sup@x.example', ['supervisor']);
+    await addMember('boss@x.example', ['org_admin']);
+    await db.collection('supervisorAssignments').insertOne({ orgId: ORG, studentId, supervisorId, status: 'active' });
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
+    const month = today.slice(0, 7);
+    assert.equal((await call(`/daily-reports/${today}`, 's1@x.example', send('PUT', { values: { quran_study_ayat: 7 } }))).status, 200);
+    assert.equal((await call(`/monthly-outcomes/${month}/submit`, 's1@x.example', send('POST'))).status, 200);
+    const { _id } = await db.collection('monthlyOutcomes').findOne({ studentId });
+
+    for (const reviewer of ['sup@x.example', 'boss@x.example']) {
+      for (const path of [`/supervisor/reports/${_id}`, `/supervisor/students/${studentId}/reports`]) {
+        const res = await call(path, reviewer);
+        assert.equal(res.status, 200);
+        const report = res.body.outcome ?? res.body.reports[0];
+        assert.equal(report.derivedValues.quran_study_ayat, 7);
+        assert.equal(report.snapshot.dailyReportsCount, 1);
+        assert.ok(!JSON.stringify(res.body).includes('dailyValuesSummary'), `${path} sent daily entries to ${reviewer}`);
+        assert.ok(!JSON.stringify(res.body).includes(today + '":'), `${path} sent a day's values to ${reviewer}`);
+      }
+    }
+    const own = await call(`/monthly-outcomes/${month}`, 's1@x.example');
+    assert.equal(own.body.snapshot.dailyValuesSummary[today].quran_study_ayat, 7);
+  });
+
   test('each rate limiter keeps its own count', async () => {
     clearRateLimits();
     const run = async (limiter: any) => {
