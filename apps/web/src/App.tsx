@@ -106,7 +106,7 @@ const router = createBrowserRouter(
 
 export const App: React.FC = () => (
   <QueryClientProvider client={queryClient}>
-    <ThemeProvider defaultTheme="system">
+    <ThemeProvider>
       <TextSizeProvider defaultSize="standard">
         <LanguageProvider defaultLocale="bn">
           <AuthProvider>
