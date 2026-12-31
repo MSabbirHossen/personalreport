@@ -74,8 +74,8 @@ monthlyPlansRouter.put('/:month', requirePermission(PERMISSIONS.MONTHLY_PLAN_WRI
       return;
     }
 
-    // Optimistic concurrency check
-    if (existing && body.revision !== undefined && body.revision !== existing.revision) {
+    // No revision means the device believes nothing is saved yet, so it conflicts too
+    if (existing && (body.revision ?? 0) !== existing.revision) {
       res.status(409).json({
         code: 'CONFLICT',
         message: 'The monthly plan has been modified on another device. Please reload.',
