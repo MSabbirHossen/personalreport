@@ -131,7 +131,7 @@ monthlyOutcomesRouter.put('/:month', requirePermission(PERMISSIONS.MONTHLY_OUTCO
     }
 
     // No revision means the device believes nothing is saved yet, so it conflicts too
-    if (existing && (body.revision ?? 0) !== existing.revision) {
+    if (existing && (body.revision ?? 0) !== (existing.revision ?? 0)) {
       res.status(409).json({
         code: 'CONFLICT',
         message: 'Monthly outcome was modified on another device. Please reload.',
