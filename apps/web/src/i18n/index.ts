@@ -12,52 +12,16 @@ export const translations: Record<Locale, TranslationSchema> = {
   ar,
 };
 
-/**
- * Safely resolves a nested dot-delimited key path in the translation schema.
- * Falls back to English, then to the key itself if not found.
- */
-export function getNestedTranslation(
-  dict: TranslationSchema,
-  keyPath: string,
-  fallbackDict?: TranslationSchema
-): string {
-  const parts = keyPath.split('.');
-  let current: unknown = dict;
+const lookUp = (dict: TranslationSchema, path: string): unknown =>
+  path.split('.').reduce<any>((at, part) => (at && typeof at === 'object' ? at[part] : undefined), dict);
 
-  for (const part of parts) {
-    if (current && typeof current === 'object' && part in current) {
-      current = (current as Record<string, unknown>)[part];
-    } else {
-      current = undefined;
-      break;
-    }
-  }
-
-  if (typeof current === 'string') {
-    return current;
-  }
-
-  if (fallbackDict && fallbackDict !== dict) {
-    let fallbackCurrent: unknown = fallbackDict;
-    for (const part of parts) {
-      if (fallbackCurrent && typeof fallbackCurrent === 'object' && part in fallbackCurrent) {
-        fallbackCurrent = (fallbackCurrent as Record<string, unknown>)[part];
-      } else {
-        fallbackCurrent = undefined;
-        break;
-      }
-    }
-    if (typeof fallbackCurrent === 'string') {
-      return fallbackCurrent;
-    }
-  }
-
-  return keyPath;
+/** The text at a path like "common.save", from the fallback when it is missing, or else the path itself. */
+export function getNestedTranslation(dict: TranslationSchema, path: string, fallback?: TranslationSchema): string {
+  const text = lookUp(dict, path) ?? (fallback && lookUp(fallback, path));
+  return typeof text === 'string' ? text : path;
 }
 
-/**
- * Interpolates values into translation string containing placeholders like {count} or {name}.
- */
+/** Fills in placeholders like {count} or {name}. */
 export function interpolate(template: string, params?: Record<string, string | number>): string {
   if (!params) return template;
   return template.replace(/\{(\w+)\}/g, (_, key) => {
