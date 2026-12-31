@@ -32,7 +32,6 @@ meRouter.get('/', async (req: AuthenticatedRequest, res: Response) => {
         firebaseUid: userRecord.firebaseUid,
         email: userRecord.email,
         name: userRecord.name,
-        photoUrl: userRecord.photoUrl,
         status: userRecord.status,
         profile: userRecord.profile || {},
         roles: user.roles,
@@ -102,7 +101,6 @@ meRouter.patch('/', async (req: AuthenticatedRequest, res: Response) => {
       name: payload.name,
       updatedAt: new Date().toISOString(),
     };
-    if (payload.photoUrl !== undefined) updateDoc.photoUrl = payload.photoUrl;
     if (payload.profile !== undefined) updateDoc.profile = payload.profile;
 
     await db.collection('users').updateOne(
