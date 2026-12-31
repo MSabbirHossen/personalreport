@@ -2,7 +2,7 @@ import { Router, Response } from 'express';
 import { AuthenticatedRequest, requireAuth } from '../middleware/auth.js';
 import { getDb } from '../db/mongo.js';
 import { sendRouteError } from '../lib/http.js';
-import { logAuditEvent } from '../services/audit.js';
+import { auditActor, logAuditEvent } from '../services/audit.js';
 import { authRateLimiter } from '../middleware/rateLimiter.js';
 
 export const invitationsRouter = Router();
@@ -168,8 +168,8 @@ invitationsRouter.post('/:token/accept', authRateLimiter, requireAuth, async (re
 
     // Record audit event
     await logAuditEvent(db, {
+      ...auditActor(req),
       orgId: invitation.orgId,
-      actorId: user.userId,
       actorRole: assignedRole,
       action: 'invitation.accepted',
       entityType: 'invitation',
@@ -178,8 +178,6 @@ invitationsRouter.post('/:token/accept', authRateLimiter, requireAuth, async (re
         role: assignedRole,
         branchId: invitation.branchId,
       },
-      ip: req.ip,
-      userAgent: req.get('user-agent'),
     });
 
     res.json({
