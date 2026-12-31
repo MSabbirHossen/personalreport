@@ -3,6 +3,7 @@ import { AuthenticatedRequest, requirePermission } from '../middleware/auth.js';
 import { getDb } from '../db/mongo.js';
 import { sendRouteError } from '../lib/http.js';
 import { DEFAULT_TIMEZONE, todayKey } from '../lib/dates.js';
+import { nextRevision, refuseOutdated, saveRevision, sendConflict } from '../services/revisions.js';
 import { SaveDailyReportInputSchema, PERMISSIONS } from '@reportbd/shared';
 
 export const dailyReportsRouter = Router();
@@ -19,18 +20,15 @@ dailyReportsRouter.get('/', requirePermission(PERMISSIONS.DAILY_REPORT_READ_OWN)
     const user = req.user!;
     const db = await getDb();
 
-    // Query all reports for this student in this month: dateKey regex ^YYYY-MM-
-    const regex = new RegExp(`^${month}-\\d{2}$`);
     const reports = await db
       .collection('dailyReports')
       .find({
         orgId: user.orgId!,
         studentId: user.userId,
-        dateKey: { $regex: regex },
+        dateKey: { $regex: `^${month}-\\d{2}$` },
       })
       .toArray();
 
-    // Map into keyed object { "2026-09-01": reportDoc, ... }
     const reportsByDate: Record<string, any> = {};
     for (const r of reports) {
       reportsByDate[r.dateKey] = {
@@ -60,28 +58,10 @@ dailyReportsRouter.put('/:date', requirePermission(PERMISSIONS.DAILY_REPORT_WRIT
     const db = await getDb();
     const now = new Date().toISOString();
 
-    const existing = await db.collection('dailyReports').findOne({
-      orgId: user.orgId!,
-      studentId: user.userId,
-      dateKey: date,
-    });
+    const key = { orgId: user.orgId!, studentId: user.userId, dateKey: date };
+    const existing = await db.collection('dailyReports').findOne(key);
+    if (refuseOutdated(existing, body.revision, res)) return;
 
-    const isCorrection = !!existing;
-    const nextRevision = existing ? (existing.revision || 1) + 1 : 1;
-
-    // No revision means the device believes nothing is saved yet, so it conflicts too
-    if (existing && (body.revision ?? 0) !== (existing.revision ?? 0)) {
-      res.status(409).json({
-        code: 'CONFLICT',
-        message: 'The report has been modified on another device. Please reload.',
-        serverRevision: existing.revision,
-        serverValues: existing.values,
-      });
-      return;
-    }
-
-    // Date-restriction check for 'routine_report_confirmed' (রিপোর্ট সংরক্ষণ)
-    // Editable only when selected date matches current date in reporting timezone (Asia/Dhaka)
     const orgDoc = user.orgId ? await db.collection('organizations').findOne({ id: user.orgId }) : null;
     const reportingTimezone = (orgDoc as any)?.timezone || (orgDoc as any)?.settings?.timezone || DEFAULT_TIMEZONE;
     const todayDateKey = todayKey(reportingTimezone);
@@ -91,90 +71,32 @@ dailyReportsRouter.put('/:date', requirePermission(PERMISSIONS.DAILY_REPORT_WRIT
       return;
     }
 
-    const newConfirmed = body.values['routine_report_confirmed'];
-    const existingConfirmed = existing?.values?.['routine_report_confirmed'];
-
-    if (date !== todayDateKey) {
-      if (newConfirmed !== undefined && newConfirmed !== existingConfirmed) {
-        res.status(400).json({
-          code: 'DATE_RESTRICTED',
-          message: `'রিপোর্ট সংরক্ষণ' শুধুমাত্র বর্তমান তারিখে সম্পাদনাযোগ্য (only editable on current date)`,
-        });
-        return;
-      }
+    // "I filled in today's report" can only be ticked on the day itself
+    const confirmed = body.values['routine_report_confirmed'];
+    if (date !== todayDateKey && confirmed !== undefined && confirmed !== existing?.values?.['routine_report_confirmed']) {
+      res.status(400).json({ code: 'DATE_RESTRICTED', message: 'This can only be changed on the day itself.' });
+      return;
     }
 
     const reportDoc = {
-      orgId: user.orgId!,
-      studentId: user.userId,
-      dateKey: date,
+      ...key,
       templateVersionId: body.templateVersionId || 'default_v1',
       values: body.values,
-      revision: nextRevision,
-      status: isCorrection ? 'corrected' : 'saved',
+      revision: nextRevision(existing),
+      status: existing ? 'corrected' : 'saved',
       lastSavedAt: now,
       updatedAt: now,
     };
 
-    if (existing) {
-      const updateResult = await db.collection('dailyReports').updateOne(
-        {
-          orgId: user.orgId!,
-          studentId: user.userId,
-          dateKey: date,
-          revision: existing.revision,
-        },
-        {
-          $set: reportDoc,
-        }
-      );
-
-      if (updateResult.matchedCount === 0) {
-        const latest = await db.collection('dailyReports').findOne({
-          orgId: user.orgId!,
-          studentId: user.userId,
-          dateKey: date,
-        });
-        res.status(409).json({
-          code: 'CONFLICT',
-          message: 'Concurrent update conflict detected. The report was modified by another request.',
-          serverRevision: latest?.revision,
-          serverValues: latest?.values,
-        });
-        return;
-      }
-    } else {
-      try {
-        await db.collection('dailyReports').insertOne({
-          ...reportDoc,
-          createdAt: now,
-        });
-      } catch (insertErr: any) {
-        if (insertErr.code === 11000) {
-          const latest = await db.collection('dailyReports').findOne({
-            orgId: user.orgId!,
-            studentId: user.userId,
-            dateKey: date,
-          });
-          res.status(409).json({
-            code: 'CONFLICT',
-            message: 'A report for this date was created concurrently.',
-            serverRevision: latest?.revision,
-            serverValues: latest?.values,
-          });
-          return;
-        }
-        throw insertErr;
-      }
+    if (!(await saveRevision(db.collection('dailyReports'), key, existing, reportDoc))) {
+      sendConflict(res);
+      return;
     }
 
-    // Save revision audit log if it's a correction
-    if (isCorrection) {
+    if (existing) {
       await db.collection('dailyReportRevisions').insertOne({
-        orgId: user.orgId!,
-        studentId: user.userId,
-        dateKey: date,
-        revision: nextRevision,
+        ...key,
+        revision: reportDoc.revision,
         oldValues: existing.values,
         newValues: body.values,
         changedBy: user.userId,
@@ -183,33 +105,23 @@ dailyReportsRouter.put('/:date', requirePermission(PERMISSIONS.DAILY_REPORT_WRIT
       });
     }
 
-    // Stale snapshot detection: check if a submitted monthly outcome exists for this month
-    const monthKey = date.substring(0, 7);
-    const submittedOutcome = await db.collection('monthlyOutcomes').findOne({
-      orgId: user.orgId!,
-      studentId: user.userId,
-      monthKey,
-    });
-
-    if (
-      submittedOutcome &&
-      ['submitted', 'in_review', 'acknowledged'].includes(submittedOutcome.status)
-    ) {
-      await db.collection('monthlyOutcomes').updateOne(
-        {
-          _id: submittedOutcome._id,
-          orgId: user.orgId!,
+    // A report that was already submitted no longer matches the days behind it
+    await db.collection('monthlyOutcomes').updateOne(
+      {
+        orgId: user.orgId!,
+        studentId: user.userId,
+        monthKey: date.substring(0, 7),
+        status: { $in: ['submitted', 'in_review', 'acknowledged'] },
+      },
+      {
+        $set: {
+          isStale: true,
+          staleReason: `Daily report for ${date} was updated after submission.`,
+          staleAt: now,
+          updatedAt: now,
         },
-        {
-          $set: {
-            isStale: true,
-            staleReason: `Daily report for ${date} was updated after submission.`,
-            staleAt: now,
-            updatedAt: now,
-          },
-        }
-      );
-    }
+      }
+    );
 
     res.json({
       success: true,
