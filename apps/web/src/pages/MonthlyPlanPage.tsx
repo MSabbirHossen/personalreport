@@ -92,7 +92,10 @@ export const MonthlyPlanPage: React.FC = () => {
                 </>
               }
               record={
-                <StatusSteps steps={[t('plan.draft'), t('plan.shared'), t('plan.accepted')]} current={['draft', 'shared', 'accepted'].indexOf(status)} />
+                <StatusSteps
+                  steps={[t('plan.draft'), t('plan.shared'), ...(locked ? [t('plan.accepted')] : [])]}
+                  current={['draft', 'shared', 'accepted'].indexOf(status)}
+                />
               }
             />
             {locked && <Notice>{t('errors.planLocked')}</Notice>}
