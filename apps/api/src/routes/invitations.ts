@@ -28,7 +28,6 @@ invitationsRouter.get('/:token', async (req, res: Response) => {
     const expiresAt = new Date(invitation.expiresAt);
 
     if (invitation.status !== 'pending' || expiresAt <= now) {
-      // If past expiry date and still marked pending, lazily transition status
       if (invitation.status === 'pending' && expiresAt <= now) {
         await db.collection('invitations').updateOne(
           { _id: invitation._id },
@@ -43,7 +42,6 @@ invitationsRouter.get('/:token', async (req, res: Response) => {
       return;
     }
 
-    // Lookup organization name and details
     const org = await db.collection('organizations').findOne({
       $or: [{ id: invitation.orgId }, { slug: invitation.orgId }],
     });
@@ -94,7 +92,6 @@ invitationsRouter.post('/:token/accept', authRateLimiter, requireAuth, async (re
       return;
     }
 
-    // Prevent privilege escalation: only allow designated roles
     const assignedRole = invitation.role;
     if (assignedRole === 'platform_admin') {
       res.status(403).json({ code: 'FORBIDDEN', message: 'Platform admin roles cannot be granted via standard invitation.' });
@@ -166,7 +163,6 @@ invitationsRouter.post('/:token/accept', authRateLimiter, requireAuth, async (re
       throw membershipErr;
     }
 
-    // Record audit event
     await logAuditEvent(db, {
       ...auditActor(req),
       orgId: invitation.orgId,

@@ -19,7 +19,6 @@ import { inviteRateLimiter, sensitiveOpsLimiter } from '../middleware/rateLimite
 
 export const organizationRouter = Router();
 
-// Enforce org_admin permissions
 organizationRouter.use(
   requireAnyPermission([
     PERMISSIONS.ORG_USERS_READ,
@@ -271,7 +270,6 @@ organizationRouter.post('/invitations', inviteRateLimiter, requirePermission(PER
       return;
     }
 
-    // Generate cryptographically secure token
     const token = crypto.randomBytes(24).toString('hex');
     const expiresInDays = body.expiresInDays || 7;
     const expiresAt = new Date(now.getTime() + expiresInDays * 24 * 60 * 60 * 1000).toISOString();
@@ -381,7 +379,7 @@ organizationRouter.delete('/invitations/:id', requirePermission(PERMISSIONS.ORG_
   }
 });
 
-// GET /api/v1/organization/audit-events — ADMINISTRATIVE AUDIT LOG EXPLORER (ADMIN-07)
+// GET /api/v1/organization/audit-events — The activity log
 organizationRouter.get('/audit-events', sensitiveOpsLimiter, requirePermission(PERMISSIONS.ORG_AUDIT_READ), async (req: AuthenticatedRequest, res: Response) => {
   try {
     const user = req.user!;

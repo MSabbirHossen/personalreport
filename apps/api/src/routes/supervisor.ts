@@ -19,7 +19,6 @@ import { sensitiveOpsLimiter } from '../middleware/rateLimiter.js';
 
 export const supervisorRouter = Router();
 
-// Enforce supervisor permissions
 supervisorRouter.use(
   requireAnyPermission([
     PERMISSIONS.SUPERVISOR_DASHBOARD_READ,
@@ -31,7 +30,7 @@ supervisorRouter.use(
   ])
 );
 
-/** Limits a query to the students this person may see: null for administrators, who see everyone. */
+/** The students this person may see, or null for administrators, who see everyone. */
 async function visibleStudentIds(db: Db, user: UserAuthContext): Promise<string[] | null> {
   if (isOrgAdmin(user)) return null;
   const assignments = await db

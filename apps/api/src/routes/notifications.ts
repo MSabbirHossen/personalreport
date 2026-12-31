@@ -65,7 +65,7 @@ notificationsRouter.patch('/:id/read', requirePermission(PERMISSIONS.NOTIFICATIO
       {
         _id: objectId,
         orgId: user.orgId!,
-        recipientId: user.userId, // Strictly scoped to authorized recipient
+        recipientId: user.userId,
       },
       {
         $set: {
