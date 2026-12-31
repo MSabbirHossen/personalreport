@@ -2,7 +2,7 @@ import { Router, Response } from 'express';
 import { ObjectId } from 'mongodb';
 import { AuthenticatedRequest, requirePermission, requireAnyPermission } from '../middleware/auth.js';
 import { getDb } from '../db/mongo.js';
-import { sendRouteError } from '../lib/http.js';
+import { parseObjectId, sendRouteError } from '../lib/http.js';
 import { logger } from '../lib/logger.js';
 import {
   ReviewOutcomeInputSchema,
@@ -366,13 +366,8 @@ supervisorRouter.get('/reports/:outcomeId', requirePermission(PERMISSIONS.SUPERV
     const user = req.user!;
     const db = await getDb();
 
-    let objectId: ObjectId;
-    try {
-      objectId = new ObjectId(outcomeId);
-    } catch {
-      res.status(400).json({ code: 'INVALID_ID', message: 'Malformed outcome identifier.' });
-      return;
-    }
+    const objectId = parseObjectId(outcomeId, res);
+    if (!objectId) return;
 
     const outcome = await db.collection('monthlyOutcomes').findOne({
       _id: objectId,
@@ -469,13 +464,8 @@ supervisorRouter.post('/reviews/:outcomeId', sensitiveOpsLimiter, requirePermiss
     const db = await getDb();
     const now = new Date().toISOString();
 
-    let objectId: ObjectId;
-    try {
-      objectId = new ObjectId(outcomeId);
-    } catch {
-      res.status(400).json({ code: 'INVALID_ID', message: 'Malformed outcome identifier.' });
-      return;
-    }
+    const objectId = parseObjectId(outcomeId, res);
+    if (!objectId) return;
 
     // 1. Fetch outcome to verify tenant and target student
     const outcome = await db.collection('monthlyOutcomes').findOne({
