@@ -318,6 +318,14 @@ supervisorRouter.get('/students/:studentId/reports', requirePermission(PERMISSIO
       .sort({ monthKey: -1 })
       .toArray();
 
+    // A plan stays private until the student shares it
+    const plans = await db
+      .collection('monthlyPlans')
+      .find({ orgId: user.orgId, studentId, status: { $in: ['shared', 'acknowledged'] } })
+      .sort({ monthKey: -1 })
+      .limit(12)
+      .toArray();
+
     const student = ObjectId.isValid(studentId)
       ? await db.collection('users').findOne({ _id: new ObjectId(studentId) })
       : null;
@@ -325,6 +333,12 @@ supervisorRouter.get('/students/:studentId/reports', requirePermission(PERMISSIO
     res.json({
       studentId,
       studentName: student?.name || 'Unknown',
+      plans: plans.map((p: any) => ({
+        monthKey: p.monthKey,
+        targets: p.targets || {},
+        notes: p.notes || '',
+        sharedAt: p.sharedAt || null,
+      })),
       reports: reports.map((r: any) => ({
         id: r._id.toString(),
         monthKey: r.monthKey,
