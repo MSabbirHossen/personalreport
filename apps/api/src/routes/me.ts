@@ -4,6 +4,7 @@ import { AuthenticatedRequest, deleteIdentity } from '../middleware/auth.js';
 import { getDb } from '../db/mongo.js';
 import { sendRouteError } from '../lib/http.js';
 import { logAuditEvent } from '../services/audit.js';
+import { anonymizeSharedRecords } from '../services/accountDeletion.js';
 import { sensitiveOpsLimiter } from '../middleware/rateLimiter.js';
 import { UpdateProfileInputSchema } from '@reportbd/shared';
 
@@ -187,8 +188,7 @@ meRouter.delete('/', sensitiveOpsLimiter, async (req: AuthenticatedRequest, res:
     await db.collection('supervisorAssignments').deleteMany({ studentId: user.userId });
     await db.collection('supervisorAssignments').deleteMany({ supervisorId: user.userId });
     await db.collection('invitations').deleteMany({ email: user.email.toLowerCase() });
-    // Advice given to other people belongs to them, but no longer carries this name
-    await db.collection('advice').updateMany({ authorId: user.userId }, { $set: { authorName: 'Deleted user' } });
+    await anonymizeSharedRecords(db, user);
     await db.collection('memberships').deleteMany({ userId: user.userId });
     await deleteIdentity(user.firebaseUid);
     await db.collection('users').deleteOne({ _id: new ObjectId(user.userId) });
