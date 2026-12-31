@@ -214,7 +214,7 @@ describe('Organization Onboarding & Invitations Tests (Phase 2)', () => {
 
   test('Inv-6: New user accepts valid invitation, receives active membership, and gains organization access', async () => {
     // 1. Prior to accepting, new user is blocked from organization routes (403 NO_ACTIVE_MEMBERSHIP)
-    const initialReq = await fetch(`${baseUrl}/api/v1/templates/current`, {
+    const initialReq = await fetch(`${baseUrl}/api/v1/notifications`, {
       headers: { Authorization: 'Bearer token-new-invitee' },
     });
     assert.equal(initialReq.status, 403);
@@ -245,12 +245,10 @@ describe('Organization Onboarding & Invitations Tests (Phase 2)', () => {
     assert.deepEqual(acceptData.membership.roles, ['student']);
 
     // 4. Now that membership is active, new user successfully completes organization requests!
-    const postAcceptReq = await fetch(`${baseUrl}/api/v1/templates/current`, {
+    const postAcceptReq = await fetch(`${baseUrl}/api/v1/notifications`, {
       headers: { Authorization: 'Bearer token-new-invitee' },
     });
     assert.equal(postAcceptReq.status, 200);
-    const templateData = await postAcceptReq.json();
-    assert.ok(templateData.template);
   });
 
   test('Inv-7: User can list all active organization memberships via GET /api/v1/me/memberships', async () => {

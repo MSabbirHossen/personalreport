@@ -65,7 +65,6 @@ describe('Project-Wide RBAC Enforcement & Security Quality Gates', () => {
       '/api/v1/supervisor/queue',
       '/api/v1/organization/audit-events',
       '/api/v1/me',
-      '/api/v1/templates/current',
     ];
 
     for (const path of protectedPaths) {

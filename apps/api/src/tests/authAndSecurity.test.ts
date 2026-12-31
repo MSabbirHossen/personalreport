@@ -361,13 +361,12 @@ describe('Authentication, Authorization & Security Quality Gates', () => {
       status: 'active',
     });
 
-    const res = await fetch(`${baseUrl}/api/v1/templates/current`, {
+    const res = await fetch(`${baseUrl}/api/v1/daily-reports?month=2026-09`, {
       headers: { Authorization: 'Bearer token-student-1' },
     });
     assert.equal(res.status, 200);
     const json = await res.json();
-    assert.ok(json.template);
-    assert.equal(json.template.id, 'default_v1');
+    assert.deepEqual(json, { month: '2026-09', reports: {} });
   });
 
   // Test 10: CORS policy in production rejects unapproved origins

@@ -13,7 +13,6 @@ import { dailyReportsRouter } from './routes/dailyReports.js';
 import { monthlyPlansRouter } from './routes/monthlyPlans.js';
 import { monthlyOutcomesRouter } from './routes/monthlyOutcomes.js';
 import { adviceRouter } from './routes/advice.js';
-import { templatesRouter } from './routes/templates.js';
 import { supervisorRouter } from './routes/supervisor.js';
 import { organizationRouter } from './routes/organization.js';
 import { invitationsRouter } from './routes/invitations.js';
@@ -126,7 +125,6 @@ v1.use('/me', requireAuth, meRouter);
 v1.use('/invitations', invitationsRouter);
 
 // Organization-scoped routes: strictly require BOTH identity and active membership
-v1.use('/templates', requireAuth, requireActiveMembership, templatesRouter);
 v1.use('/daily-reports', requireAuth, requireActiveMembership, dailyReportsRouter);
 v1.use('/monthly-plans', requireAuth, requireActiveMembership, monthlyPlansRouter);
 v1.use('/monthly-outcomes', requireAuth, requireActiveMembership, monthlyOutcomesRouter);
