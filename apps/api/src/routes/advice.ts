@@ -2,7 +2,7 @@ import { Router, Response } from 'express';
 import { ObjectId } from 'mongodb';
 import { AuthenticatedRequest, requirePermission, requireAnyPermission } from '../middleware/auth.js';
 import { getDb } from '../db/mongo.js';
-import { sendRouteError } from '../lib/http.js';
+import { parseObjectId, sendRouteError } from '../lib/http.js';
 import { logger } from '../lib/logger.js';
 import { AdviceQuerySchema, ReplyAdviceInputSchema, PERMISSIONS, hasPermission } from '@reportbd/shared';
 import { createInAppNotification } from '../services/notifications.js';
@@ -80,13 +80,8 @@ adviceRouter.post('/:id/acknowledge', requirePermission(PERMISSIONS.ADVICE_ACKNO
     const db = await getDb();
     const now = new Date().toISOString();
 
-    let objectId: ObjectId;
-    try {
-      objectId = new ObjectId(id);
-    } catch {
-      res.status(400).json({ code: 'INVALID_ID', message: 'Malformed advice identifier.' });
-      return;
-    }
+    const objectId = parseObjectId(id, res);
+    if (!objectId) return;
 
     const result = await db.collection('advice').updateOne(
       { _id: objectId, studentId: user.userId, orgId: user.orgId! },
@@ -119,13 +114,8 @@ adviceRouter.post('/:id/reply', requirePermission(PERMISSIONS.ADVICE_REPLY), asy
     const db = await getDb();
     const now = new Date().toISOString();
 
-    let objectId: ObjectId;
-    try {
-      objectId = new ObjectId(id);
-    } catch {
-      res.status(400).json({ code: 'INVALID_ID', message: 'Malformed advice identifier.' });
-      return;
-    }
+    const objectId = parseObjectId(id, res);
+    if (!objectId) return;
 
     const advice = await db.collection('advice').findOne({
       _id: objectId,
