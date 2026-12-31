@@ -399,22 +399,12 @@ organizationRouter.get('/audit-events', sensitiveOpsLimiter, requirePermission(P
     const { from, to, actorId, action, entityType, limit = 50, offset = 0 } = parsedQuery.data;
     const db = await getDb();
 
-    // Strict organization scoping
     const filter: Record<string, any> = {
       orgId: user.orgId!,
+      ...(actorId && { actorId }),
+      ...(action && { action }),
+      ...(entityType && { entityType }),
     };
-
-    if (actorId) {
-      filter.actorId = actorId;
-    }
-
-    if (action) {
-      filter.action = action;
-    }
-
-    if (entityType) {
-      filter.entityType = entityType;
-    }
 
     // A bare day means that day in Bangladesh
     const isDay = (value: string) => DateKeySchema.safeParse(value).success;
