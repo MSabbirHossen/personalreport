@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import { Db, ObjectId } from 'mongodb';
 import { AuthenticatedRequest, requirePermission, requireAnyPermission } from '../middleware/auth.js';
 import { getDb } from '../db/mongo.js';
-import { sendRouteError } from '../lib/http.js';
+import { parseObjectId, sendRouteError } from '../lib/http.js';
 import { dayEnd, dayStart } from '../lib/dates.js';
 import {
   CreateInvitationInputSchema,
@@ -377,13 +377,8 @@ organizationRouter.delete('/invitations/:id', requirePermission(PERMISSIONS.ORG_
     const db = await getDb();
     const nowIso = new Date().toISOString();
 
-    let objectId: ObjectId;
-    try {
-      objectId = new ObjectId(id);
-    } catch {
-      res.status(400).json({ code: 'INVALID_ID', message: 'Malformed invitation ID' });
-      return;
-    }
+    const objectId = parseObjectId(id, res);
+    if (!objectId) return;
 
     const result = await db.collection('invitations').updateOne(
       { _id: objectId, orgId: user.orgId!, status: 'pending' },
