@@ -340,4 +340,23 @@ describe('Access control regressions', () => {
     assert.equal(await on('2026-03-05'), 1);
     assert.equal(await on('2026-03-04'), 0);
   });
+
+  test('a supervisor who is no longer assigned cannot write to the student', async () => {
+    const studentId = await addMember('s@x.example', ['student']);
+    const supervisorId = await addMember('sup@x.example', ['supervisor']);
+    const { insertedId } = await db.collection('supervisorAssignments').insertOne({ orgId: ORG, studentId, supervisorId, status: 'active' });
+    const { body } = await call('/supervisor/advice', 'sup@x.example', send('POST', { studentId, targetType: 'general', body: 'Keep going' }));
+    const reply = () => call(`/advice/${body.advice.id}/reply`, 'sup@x.example', send('POST', { body: 'More' }));
+    assert.equal((await reply()).status, 200);
+    await db.collection('supervisorAssignments').updateOne({ _id: insertedId }, { $set: { status: 'ended' } });
+    assert.equal((await reply()).status, 403);
+  });
+
+  test('an administrator cannot look up the name of someone in another organization', async () => {
+    await addMember('boss@x.example', ['org_admin']);
+    const { insertedId } = await db.collection('users').insertOne({ email: 'far@y.example', name: 'Faraway', status: 'active' });
+    const res = await call(`/supervisor/students/${insertedId}/reports`, 'boss@x.example');
+    assert.equal(res.status, 403);
+    assert.ok(!JSON.stringify(res.body).includes('Faraway'));
+  });
 });
