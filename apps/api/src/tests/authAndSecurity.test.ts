@@ -407,7 +407,7 @@ describe('Authentication, Authorization & Security Quality Gates', () => {
     assert.equal(unassignedReviewRes.status, 403);
     const json = await unassignedReviewRes.json();
     assert.equal(json.code, 'FORBIDDEN');
-    assert.match(json.message, /not assigned to review/i);
+    assert.match(json.message, /not assigned/i);
 
     // Supervisor 1 (assigned) performs review -> succeeds
     const assignedReviewRes = await fetch(`${baseUrl}/api/v1/supervisor/reviews/${outcomeId.toString()}`, {

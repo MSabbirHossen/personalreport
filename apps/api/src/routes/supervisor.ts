@@ -1,6 +1,6 @@
 import { Router, Response } from 'express';
 import { ObjectId } from 'mongodb';
-import { AuthenticatedRequest, requireRole, requirePermission, requireAnyPermission } from '../middleware/auth.js';
+import { AuthenticatedRequest, requirePermission, requireAnyPermission } from '../middleware/auth.js';
 import { getDb } from '../db/mongo.js';
 import { sendRouteError } from '../lib/http.js';
 import { logger } from '../lib/logger.js';
@@ -13,6 +13,7 @@ import {
 import { currentMonthStart } from '../lib/dates.js';
 import { createInAppNotification } from '../services/notifications.js';
 import { logAuditEvent } from '../services/audit.js';
+import { canSuperviseStudent, isOrgAdmin } from '../services/studentAccess.js';
 import { sensitiveOpsLimiter } from '../middleware/rateLimiter.js';
 
 export const supervisorRouter = Router();
@@ -56,10 +57,10 @@ supervisorRouter.get('/dashboard', requirePermission(PERMISSIONS.SUPERVISOR_DASH
     const user = req.user!;
     const db = await getDb();
 
-    const isOrgAdmin = user.roles.includes('org_admin') || user.roles.includes('platform_admin');
+    const seesEveryone = isOrgAdmin(user);
     let studentIds: string[] = [];
 
-    if (!isOrgAdmin) {
+    if (!seesEveryone) {
       studentIds = await getAssignedStudentIds(db, user.orgId!, user.userId);
     } else {
       const allStudents = await db
@@ -76,7 +77,7 @@ supervisorRouter.get('/dashboard', requirePermission(PERMISSIONS.SUPERVISOR_DASH
       orgId: user.orgId!,
       status: 'submitted',
     };
-    if (!isOrgAdmin) {
+    if (!seesEveryone) {
       pendingQuery.studentId = { $in: studentIds };
     }
     const pendingReviewsCount = await db.collection('monthlyOutcomes').countDocuments(pendingQuery);
@@ -86,7 +87,7 @@ supervisorRouter.get('/dashboard', requirePermission(PERMISSIONS.SUPERVISOR_DASH
       orgId: user.orgId!,
       reviewedAt: { $gte: currentMonthStart() },
     };
-    if (!isOrgAdmin) {
+    if (!seesEveryone) {
       reviewedQuery.studentId = { $in: studentIds };
     }
     const acknowledgedThisMonthCount = await db
@@ -161,10 +162,10 @@ supervisorRouter.get('/queue', requirePermission(PERMISSIONS.SUPERVISOR_QUEUE_RE
     const db = await getDb();
     const queryParams = SupervisorQueueQuerySchema.parse(req.query);
 
-    const isOrgAdmin = user.roles.includes('org_admin') || user.roles.includes('platform_admin');
+    const seesEveryone = isOrgAdmin(user);
     let studentIds: string[] = [];
 
-    if (!isOrgAdmin) {
+    if (!seesEveryone) {
       studentIds = await getAssignedStudentIds(db, user.orgId!, user.userId);
       if (studentIds.length === 0) {
         res.json({ queue: [], total: 0, page: queryParams.page, limit: queryParams.limit });
@@ -175,12 +176,12 @@ supervisorRouter.get('/queue', requirePermission(PERMISSIONS.SUPERVISOR_QUEUE_RE
     // Drafts are private to the student until submitted
     const filter: any = { orgId: user.orgId!, status: { $ne: 'draft' } };
 
-    if (!isOrgAdmin) {
+    if (!seesEveryone) {
       filter.studentId = { $in: studentIds };
     }
 
     if (queryParams.studentId) {
-      if (!isOrgAdmin && !studentIds.includes(queryParams.studentId)) {
+      if (!seesEveryone && !studentIds.includes(queryParams.studentId)) {
         res.status(403).json({ code: 'FORBIDDEN', message: 'You are not assigned to this student.' });
         return;
       }
@@ -304,21 +305,9 @@ supervisorRouter.get('/students/:studentId/reports', requirePermission(PERMISSIO
     const user = req.user!;
     const db = await getDb();
 
-    if (!user.roles.includes('org_admin') && !user.roles.includes('platform_admin')) {
-      const assignment = await db.collection('supervisorAssignments').findOne({
-        orgId: user.orgId,
-        supervisorId: user.userId,
-        studentId: studentId,
-        status: 'active',
-      });
-
-      if (!assignment) {
-        res.status(403).json({
-          code: 'FORBIDDEN',
-          message: 'You are not assigned to this student.',
-        });
-        return;
-      }
+    if (!(await canSuperviseStudent(db, user, studentId))) {
+      res.status(403).json({ code: 'FORBIDDEN', message: 'You are not assigned to this student.' });
+      return;
     }
 
     const reports = await db
@@ -383,19 +372,9 @@ supervisorRouter.get('/reports/:outcomeId', requirePermission(PERMISSIONS.SUPERV
       return;
     }
 
-    // Verify assignment authorization
-    if (!user.roles.includes('org_admin') && !user.roles.includes('platform_admin')) {
-      const assignment = await db.collection('supervisorAssignments').findOne({
-        orgId: user.orgId,
-        supervisorId: user.userId,
-        studentId: outcome.studentId,
-        status: 'active',
-      });
-
-      if (!assignment) {
-        res.status(403).json({ code: 'FORBIDDEN', message: 'You are not assigned to review this student.' });
-        return;
-      }
+    if (!(await canSuperviseStudent(db, user, outcome.studentId))) {
+      res.status(403).json({ code: 'FORBIDDEN', message: 'You are not assigned to this student.' });
+      return;
     }
 
     // Student profile
@@ -507,22 +486,9 @@ supervisorRouter.post('/reviews/:outcomeId', sensitiveOpsLimiter, requirePermiss
       return;
     }
 
-    // 3. Verify assignment: Supervisors may only review currently assigned students
-    if (!user.roles.includes('org_admin') && !user.roles.includes('platform_admin')) {
-      const assignment = await db.collection('supervisorAssignments').findOne({
-        orgId: user.orgId,
-        supervisorId: user.userId,
-        studentId: outcome.studentId,
-        status: 'active',
-      });
-
-      if (!assignment) {
-        res.status(403).json({
-          code: 'FORBIDDEN',
-          message: 'You are not assigned to review this student.',
-        });
-        return;
-      }
+    if (!(await canSuperviseStudent(db, user, outcome.studentId))) {
+      res.status(403).json({ code: 'FORBIDDEN', message: 'You are not assigned to this student.' });
+      return;
     }
 
     const newStatus = body.action === 'acknowledge' ? 'acknowledged' : 'returned';
@@ -592,7 +558,7 @@ supervisorRouter.post('/reviews/:outcomeId', sensitiveOpsLimiter, requirePermiss
         studentId: outcome.studentId,
         authorId: user.userId,
         authorName: user.name,
-        authorRole: user.roles.includes('org_admin') ? 'Admin' : 'Supervisor',
+        authorRole: isOrgAdmin(user) ? 'Admin' : 'Supervisor',
         targetType: 'outcome',
         targetId: outcomeId,
         monthKey: outcome.monthKey,
@@ -671,19 +637,9 @@ supervisorRouter.post('/advice', requirePermission(PERMISSIONS.SUPERVISOR_ADVICE
     const db = await getDb();
     const now = new Date().toISOString();
 
-    // Verify supervisor is assigned to this student
-    if (!user.roles.includes('org_admin') && !user.roles.includes('platform_admin')) {
-      const assignment = await db.collection('supervisorAssignments').findOne({
-        orgId: user.orgId,
-        supervisorId: user.userId,
-        studentId: body.studentId,
-        status: 'active',
-      });
-
-      if (!assignment) {
-        res.status(403).json({ code: 'FORBIDDEN', message: 'You are not assigned to this student.' });
-        return;
-      }
+    if (!(await canSuperviseStudent(db, user, body.studentId))) {
+      res.status(403).json({ code: 'FORBIDDEN', message: 'You are not assigned to this student.' });
+      return;
     }
 
     const studentMembership = await db.collection('memberships').findOne({
@@ -701,7 +657,7 @@ supervisorRouter.post('/advice', requirePermission(PERMISSIONS.SUPERVISOR_ADVICE
       studentId: body.studentId,
       authorId: user.userId,
       authorName: user.name,
-      authorRole: user.roles.includes('org_admin') ? 'Admin' : 'Supervisor',
+      authorRole: isOrgAdmin(user) ? 'Admin' : 'Supervisor',
       targetType: body.targetType,
       targetId: body.targetId,
       monthKey: body.monthKey,
