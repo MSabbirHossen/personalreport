@@ -112,8 +112,8 @@ dailyReportsRouter.put('/:date', requirePermission(PERMISSIONS.DAILY_REPORT_WRIT
     const isCorrection = !!existing;
     const nextRevision = existing ? (existing.revision || 1) + 1 : 1;
 
-    // Optimistic concurrency check if client sent a revision
-    if (existing && body.revision !== undefined && body.revision !== existing.revision) {
+    // No revision means the device believes nothing is saved yet, so it conflicts too
+    if (existing && (body.revision ?? 0) !== existing.revision) {
       res.status(409).json({
         code: 'CONFLICT',
         message: 'The report has been modified on another device. Please reload.',
