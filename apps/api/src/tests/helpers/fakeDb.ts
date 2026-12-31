@@ -14,6 +14,7 @@ function matchesValue(actual: any, expected: any): boolean {
       if (op === '$regex') return new RegExp(arg).test(String(actual));
       if (op === '$gte') return actual >= arg;
       if (op === '$lte') return actual <= arg;
+      if (op === '$lt') return actual < arg;
       throw new Error(`fakeDb: unsupported operator ${op}`);
     });
   }
@@ -46,6 +47,7 @@ function setAt(doc: any, [key, ...rest]: string[], value: any, arrayFilters: any
 function apply(doc: any, update: any, inserting = false, arrayFilters: any[] = []): void {
   for (const [path, value] of Object.entries(update.$set || {})) setAt(doc, path.split('.'), value, arrayFilters);
   if (inserting) Object.assign(doc, update.$setOnInsert);
+  for (const k of Object.keys(update.$unset || {})) delete doc[k];
   for (const [k, v] of Object.entries(update.$inc || {})) doc[k] = (doc[k] || 0) + (v as number);
   for (const [k, v] of Object.entries(update.$push || {})) doc[k] = [...(doc[k] || []), v];
 }
