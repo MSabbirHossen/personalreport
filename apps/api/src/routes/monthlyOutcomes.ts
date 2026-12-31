@@ -2,7 +2,6 @@ import { Router, Response } from 'express';
 import { AuthenticatedRequest, requirePermission } from '../middleware/auth.js';
 import { getDb } from '../db/mongo.js';
 import { sendRouteError } from '../lib/http.js';
-import { logger } from '../lib/logger.js';
 import { currentMonthKey } from '../lib/dates.js';
 import {
   DEFAULT_METRIC_GROUPS,
@@ -11,7 +10,7 @@ import {
   MonthKeySchema,
   PERMISSIONS,
 } from '@reportbd/shared';
-import { createInAppNotification } from '../services/notifications.js';
+import { notifySupervisors } from '../services/notifications.js';
 import { logAuditEvent } from '../services/audit.js';
 
 export const monthlyOutcomesRouter = Router();
@@ -297,35 +296,14 @@ monthlyOutcomesRouter.post('/:month/submit', requirePermission(PERMISSIONS.MONTH
       return;
     }
 
-    // Notify active assigned supervisors
-    try {
-      const assignments = await db
-        .collection('supervisorAssignments')
-        .find({
-          orgId: user.orgId!,
-          studentId: user.userId,
-          status: 'active',
-        })
-        .toArray();
-
-      for (const a of assignments) {
-        await createInAppNotification(db, {
-          orgId: user.orgId!,
-          recipientId: a.supervisorId,
-          actorId: user.userId,
-          actorName: user.name,
-          type: 'report_submitted',
-          title: 'নতুন রিপোর্ট জমা হয়েছে',
-          message: `${user.name} ${month} মাসের রিপোর্ট পর্যালোচনার জন্য জমা দিয়েছেন।`,
-          link: `/supervisor/students/${user.userId}/reports`,
-          targetType: 'outcome',
-          targetId: month,
-          idempotencyKey: `outcome_${user.userId}_${month}_submitted_${nextRevision}`,
-        });
-      }
-    } catch (notifErr) {
-      logger.error('notification_failed', { reason: String(notifErr) });
-    }
+    await notifySupervisors(db, user, {
+      type: 'report_submitted',
+      title: 'নতুন রিপোর্ট জমা হয়েছে',
+      message: `${user.name} ${month} মাসের রিপোর্ট পর্যালোচনার জন্য জমা দিয়েছেন।`,
+      targetType: 'outcome',
+      targetId: month,
+      idempotencyKey: `outcome_${user.userId}_${month}_submitted_${nextRevision}`,
+    });
 
     // Record audit event
     await logAuditEvent(db, {

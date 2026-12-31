@@ -1,5 +1,5 @@
-import { ObjectId } from 'mongodb';
-import { InAppNotification, NotificationType } from '@reportbd/shared';
+import { NotificationType } from '@reportbd/shared';
+import { logger } from '../lib/logger.js';
 
 export interface CreateNotificationParams {
   orgId: string;
@@ -71,5 +71,31 @@ export async function createInAppNotification(
       }
     }
     throw err;
+  }
+}
+
+/** Tells every supervisor currently assigned to the student. A failure is logged, never passed on to the student. */
+export async function notifySupervisors(
+  db: any,
+  student: { userId: string; orgId?: string; name: string },
+  notice: Pick<CreateNotificationParams, 'type' | 'title' | 'message' | 'targetType' | 'targetId' | 'idempotencyKey'>
+): Promise<void> {
+  try {
+    const assignments = await db
+      .collection('supervisorAssignments')
+      .find({ orgId: student.orgId, studentId: student.userId, status: 'active' })
+      .toArray();
+    for (const { supervisorId } of assignments) {
+      await createInAppNotification(db, {
+        ...notice,
+        orgId: student.orgId!,
+        recipientId: supervisorId,
+        actorId: student.userId,
+        actorName: student.name,
+        link: `/supervisor/students/${student.userId}/reports`,
+      });
+    }
+  } catch (err) {
+    logger.error('notification_failed', { reason: String(err) });
   }
 }
