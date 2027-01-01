@@ -190,7 +190,7 @@ export const reportbdProject = {
     'Execute manual physical paper printout testing and cross-device browser exploratory testing as outlined in docs/BETA_UAT_CHECKLIST.md',
     'Introduce exportable PDF report generation via server-side headless Chromium to complement the existing client-side CSS @page print stylesheet',
   ],
-  githubUrl: 'https://github.com/MSabbirHossen/personalreport',
+  githubUrl: 'https://github.com/sabb1rhossen/personalreport',
   liveUrl: null,
   screenshots: [
     '/screenshots/reportbd-dashboard.png',
