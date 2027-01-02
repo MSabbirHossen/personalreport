@@ -452,17 +452,5 @@ export const ar: TranslationSchema = {
   },
   developer: {
     pageTitle: 'عن المطوّر',
-    name: 'MS Hossen',
-    intro: 'يطوّر BPS Report ويتولى صيانته.',
-    aboutVisionTitle: 'لماذا وُجد',
-    aboutVisionBody: 'يحتفظ كثير من الطلاب بدفتر ورقي لمتابعة الصلاة والدراسة والعمل التنظيمي. يحافظ BPS Report على هذه العادة، ويجمع أرقام الشهر، ويتيح للمشرف القراءة والرد.',
-    directChat: 'تواصل',
-    platforms: 'على الإنترنت',
-    ventures: 'مشاريع أخرى',
-    comingSoon: 'قريبًا',
-    feedbackTitle: 'أبلغ عن مشكلة أو اقترح شيئًا',
-    feedbackLabel: 'رسالتك',
-    feedbackHint: 'يفتح واتساب ورسالتك جاهزة للإرسال. لا تكتب تفاصيل التقارير.',
-    feedbackSend: 'فتح واتساب',
   },
 };

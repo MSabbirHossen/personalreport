@@ -8,15 +8,17 @@ import { PageHeader } from '../ui.js';
 
 /**
  * Reading page, open to everyone. Inside the app the normal navigation is already around it.
- * `band` is for a page that opens with a flag band and uses the full width.
+ * A page without a `title` brings its own heading and uses the full width.
  */
-export const InfoPage: React.FC<{ title: string; band?: boolean; children: React.ReactNode }> = ({ title, band, children }) => {
+export const InfoPage: React.FC<{ title?: string; children: React.ReactNode }> = ({ title, children }) => {
   const { t } = useLanguage();
-  const body = (
-    <div className={band ? 'space-y-6' : 'max-w-2xl space-y-8'}>
-      <PageHeader band={band} title={title} />
+  const body = title ? (
+    <div className="max-w-2xl space-y-8">
+      <PageHeader title={title} />
       {children}
     </div>
+  ) : (
+    children
   );
   if (useLocation().pathname.startsWith('/app')) return body;
   return (

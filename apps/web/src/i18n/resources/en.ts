@@ -451,17 +451,5 @@ export const en = {
   },
   developer: {
     pageTitle: 'About the developer',
-    name: 'MS Hossen',
-    intro: 'Builds and maintains BPS Report.',
-    aboutVisionTitle: 'Why it exists',
-    aboutVisionBody: 'Many students keep a paper report book for prayer, study and organizational work. BPS Report keeps the same habit, adds up the month for you, and lets a supervisor read it and reply.',
-    directChat: 'Get in touch',
-    platforms: 'Find me online',
-    ventures: 'Other projects',
-    comingSoon: 'Coming soon',
-    feedbackTitle: 'Report a problem or suggest something',
-    feedbackLabel: 'Your message',
-    feedbackHint: 'Opens WhatsApp with your message ready to send. Do not include report details.',
-    feedbackSend: 'Open WhatsApp',
   },
 };
