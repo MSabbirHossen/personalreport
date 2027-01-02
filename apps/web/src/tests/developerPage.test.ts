@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { CHATS, PROFILES, PROJECTS, messageLink } from '../components/developer/developerData.js';
+import { CHATS, PROFILES, PROJECTS, messageLink, signed } from '../components/developer/developerData.js';
 import { TEXT } from '../components/developer/developerText.js';
 import { NAVIGATION_ITEMS, canAccessNavigationItem } from '../config/navigation.js';
 import { en } from '../i18n/resources/en.js';
@@ -30,6 +30,12 @@ describe('Developer & Community Hub Verification Tests', () => {
     assert.equal(email.pathname, 'a@b.co');
     assert.equal(email.searchParams.get('subject'), 'Message from X');
     assert.equal(email.searchParams.get('body'), message.replace('\n', '\r\n'));
+  });
+
+  test('a message is signed with the name, never with an email address', () => {
+    assert.equal(signed(' Hello ', ' Amina '), 'Hello\n\n— Amina');
+    assert.equal(signed(' Hello ', ''), 'Hello');
+    assert.equal(signed('Hello', 'amina@example.com'), 'Hello');
   });
 
   test('Developer translations are complete across English, Bengali, and Arabic', () => {
