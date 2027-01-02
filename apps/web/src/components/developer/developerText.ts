@@ -20,6 +20,7 @@ export interface DeveloperText {
   sendEmail: string;
   subject: string;
   projects: string;
+  open: string;
   links: Record<DeveloperLinkId, string>;
 }
 
@@ -48,6 +49,7 @@ export const TEXT: { en: DeveloperText; [lang: string]: DeveloperText } = {
     sendEmail: 'Send by email',
     subject: 'Message from BPS Report',
     projects: 'Projects',
+    open: 'Open {app}',
     links: {
       whatsapp: 'WhatsApp',
       telegram: 'Telegram',
@@ -84,6 +86,7 @@ export const TEXT: { en: DeveloperText; [lang: string]: DeveloperText } = {
     sendEmail: 'ইমেইলে পাঠান',
     subject: 'BPS Report থেকে বার্তা',
     projects: 'আমার কাজ',
+    open: '{app} খুলুন',
     links: {
       whatsapp: 'হোয়াটসঅ্যাপ',
       telegram: 'টেলিগ্রাম',
@@ -120,6 +123,7 @@ export const TEXT: { en: DeveloperText; [lang: string]: DeveloperText } = {
     sendEmail: 'أرسل بالبريد الإلكتروني',
     subject: 'رسالة من BPS Report',
     projects: 'أعمالي',
+    open: 'افتح {app}',
     links: {
       whatsapp: 'واتساب',
       telegram: 'تيليغرام',
