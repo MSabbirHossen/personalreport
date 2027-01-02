@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { CHATS, PROFILES, PROJECTS } from '../components/developer/developerData.js';
+import { CHATS, PROFILES, PROJECTS, messageLink } from '../components/developer/developerData.js';
 import { TEXT } from '../components/developer/developerText.js';
 import { NAVIGATION_ITEMS, canAccessNavigationItem } from '../config/navigation.js';
 import { en } from '../i18n/resources/en.js';
@@ -20,6 +20,16 @@ describe('Developer & Community Hub Verification Tests', () => {
       assert.equal(new URL(site).protocol, 'https:');
       assert.notEqual(new URL(site).hostname, 'github.com');
     }
+  });
+
+  test('a message keeps its lines and signs in both apps', () => {
+    const message = 'সালাম & hello?\nSecond line';
+    const whatsapp = new URL(messageLink('https://wa.me/880', 'Message from X', message));
+    assert.equal(whatsapp.searchParams.get('text'), `Message from X\n\n${message}`);
+    const email = new URL(messageLink('mailto:a@b.co', 'Message from X', message));
+    assert.equal(email.pathname, 'a@b.co');
+    assert.equal(email.searchParams.get('subject'), 'Message from X');
+    assert.equal(email.searchParams.get('body'), message.replace('\n', '\r\n'));
   });
 
   test('Developer translations are complete across English, Bengali, and Arabic', () => {
