@@ -452,17 +452,5 @@ export const bn: TranslationSchema = {
   },
   developer: {
     pageTitle: 'ডেভেলপার পরিচিতি',
-    name: 'এমএস হোসেন',
-    intro: 'BPS Report তৈরি ও রক্ষণাবেক্ষণ করেন।',
-    aboutVisionTitle: 'কেন তৈরি',
-    aboutVisionBody: 'অনেক শিক্ষার্থী নামাজ, পড়াশোনা ও সাংগঠনিক কাজের হিসাব কাগজের রিপোর্ট বইয়ে রাখেন। BPS Report সেই অভ্যাসটিই ধরে রাখে, মাসের হিসাব নিজে যোগ করে এবং দায়িত্বশীলকে পড়ে উত্তর দেওয়ার সুযোগ দেয়।',
-    directChat: 'যোগাযোগ',
-    platforms: 'অনলাইনে',
-    ventures: 'অন্যান্য উদ্যোগ',
-    comingSoon: 'শিগগিরই আসছে',
-    feedbackTitle: 'সমস্যা জানান বা পরামর্শ দিন',
-    feedbackLabel: 'আপনার বার্তা',
-    feedbackHint: 'আপনার বার্তাসহ WhatsApp খুলবে। রিপোর্টের তথ্য লিখবেন না।',
-    feedbackSend: 'WhatsApp খুলুন',
   },
 };
