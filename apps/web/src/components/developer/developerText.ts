@@ -12,6 +12,7 @@ export interface DeveloperText {
   direct: string;
   reason: string;
   reasons: string[];
+  sendVia: string;
   send: string;
   sendTelegram: string;
   placeholder: string;
@@ -39,6 +40,7 @@ export const TEXT: { en: DeveloperText; [lang: string]: DeveloperText } = {
     direct: 'Contact directly',
     reason: 'Why are you writing?',
     reasons: ['I have a question', 'I found a problem', 'I have an idea', 'Let’s work together'],
+    sendVia: 'Send with',
     send: 'Send',
     sendTelegram: 'Send on Telegram',
     placeholder: 'Write your message',
@@ -74,6 +76,7 @@ export const TEXT: { en: DeveloperText; [lang: string]: DeveloperText } = {
     direct: 'সরাসরি যোগাযোগ',
     reason: 'যোগাযোগের কারণ',
     reasons: ['প্রশ্ন আছে', 'সমস্যা পেয়েছি', 'আইডিয়া আছে', 'একসাথে কাজ করি'],
+    sendVia: 'যেভাবে পাঠাবেন',
     send: 'পাঠান',
     sendTelegram: 'টেলিগ্রামে পাঠান',
     placeholder: 'আপনার বার্তা লিখুন',
@@ -109,6 +112,7 @@ export const TEXT: { en: DeveloperText; [lang: string]: DeveloperText } = {
     direct: 'تواصل مباشر',
     reason: 'سبب التواصل',
     reasons: ['لدي سؤال', 'وجدت مشكلة', 'لدي فكرة', 'لنعمل معًا'],
+    sendVia: 'الإرسال عبر',
     send: 'أرسل',
     sendTelegram: 'أرسل عبر تيليغرام',
     placeholder: 'اكتب رسالتك',
