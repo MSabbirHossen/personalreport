@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import {  DEVELOPER_NAME, PROFILES, PROJECTS, outside } from './developerData.js';
+import { PROFILES, PROJECTS, outside } from './developerData.js';
 import { BrandMark } from './BrandMark.js';
 import { DeveloperContact } from './DeveloperContact.js';
 import { ICONS, PHOTO } from './developerImages.js';
@@ -38,11 +38,11 @@ export function DeveloperInfo({ lang = 'en' }: { lang?: string }) {
   const text = TEXT[lang] ?? TEXT.en;
 
   return (
-    <div className="dev-info">
+    <div className="dev-info" lang={lang}>
       <header className="dev-head">
         <img src={PHOTO} alt="" width="96" height="96" />
         <h1>
-          <bdi>{DEVELOPER_NAME}</bdi>
+          <bdi>{text.name}</bdi>
         </h1>
         <p>{text.role}</p>
         <p className="dev-place">{text.location}</p>

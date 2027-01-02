@@ -28,7 +28,6 @@ export interface DeveloperProject {
   site: string;
 }
 
-export const DEVELOPER_NAME = 'Md. Sabbir Hossen';
 export const APP_NAME = 'BPS Report';
 
 export const CHATS: DeveloperLink[] = [

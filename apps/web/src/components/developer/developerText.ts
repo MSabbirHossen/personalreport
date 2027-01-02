@@ -1,6 +1,7 @@
 import type { DeveloperLinkId } from './developerData.js';
 
 export interface DeveloperText {
+  name: string;
   role: string;
   location: string;
   overview: string;
@@ -23,6 +24,7 @@ export interface DeveloperText {
 
 export const TEXT: { en: DeveloperText; [lang: string]: DeveloperText } = {
   en: {
+    name: 'Md. Sabbir Hossen',
     role: 'Full-stack developer · Maker of BPS Report',
     location: 'Madinah, Saudi Arabia · Originally from Dinajpur, Bangladesh',
     overview: 'Overview',
@@ -57,6 +59,7 @@ export const TEXT: { en: DeveloperText; [lang: string]: DeveloperText } = {
     },
   },
   bn: {
+    name: 'মো. সাব্বির হোসেন',
     role: 'ওয়েব ডেভেলপার · BPS Report-এর নির্মাতা',
     location: 'মদিনা, সৌদি আরব · মূল নিবাস: দিনাজপুর, বাংলাদেশ',
     overview: 'সংক্ষিপ্ত পরিচিতি',
@@ -91,6 +94,7 @@ export const TEXT: { en: DeveloperText; [lang: string]: DeveloperText } = {
     },
   },
   ar: {
+    name: 'محمد صبير حسين',
     role: 'مطوّر ويب متكامل · صانع BPS Report',
     location: 'المدينة المنورة، المملكة العربية السعودية · الأصل من ديناجبور، بنغلاديش',
     overview: 'نبذة مختصرة',
